@@ -3,17 +3,17 @@ from math import pi as PI
 
 # CONSTANTS --------------------------------------------------------------------------
 NA = 6.022e23                           # Avogadro's number
-GF = 1.16637e-5*1/1e18                  # eV^(-2), Fermi constant
-GF_MEV = GF*1e12                        # Fermi constant in MeV
-V_UD = 0.97367                          # taken from the PDG
+GF = 1.16637e-5*1/1e18                  # Fermi constant in eV^(-2)
+GF_MEV = GF*1e12                        # Fermi constant in MeV^(-2)
+V_UD = 0.97367                          # CKM matrix element V_ud
 
 # Units
-EV_TO_CM_1 = 1/(197.326980*1e6*1e-13)   # conversion factor 1eV = EV_TO_CM_1  cm^(-1) 
+EV_TO_CM_1 = 1/(197.326980*1e6*1e-13)   # conversion factor 1 eV = EV_TO_CM_1 cm^(-1) 
 MEV_TO_CM_1 = EV_TO_CM_1*1e6
 HBAR = 6.582e-16
-S_1_TO_EV = HBAR                        # conversion factor 1s^-1 = S_1_TO_EV   eV
+S_1_TO_EV = HBAR                        # conversion factor 1 s^-1 = S_1_TO_EV eV
 S_1_TO_MEV = 1e-6 * HBAR
-YRS_TO_SEC = 3.154e7                    # conversion factor 1 year = 3.154e7 seconds
+YRS_TO_SEC = 3.154e7                    # conversion factor 1 year = YRS_TO_SEC seconds
 
 # Earth
 R_EARTH_KM = 6371                       # in km
@@ -26,14 +26,14 @@ I_RAD = 0.4091                          # inclination of the Earth's orbit in ra
 R_SUN = 6.957e10                        # in cm
 R0_CM = R_SUN/10.54
 R0 = R0_CM*MEV_TO_CM_1
-I_SUN_CENTER = 120                      # index for the electron density at the production point inside the Sun (adiab. approx.). Taken to reproduce e.g. Fig A8 from 1808.08232
+I_SUN_CENTER = 120                      # index for the electron density at the production point inside the Sun (adiab. approx.)
 
 # Neutron to proton ratios in the Earth and in the Sun
 YN_EARTH = 1.051                        # n/p ratio in the Earth
 YN_SUN = 0.47                           # n/p ratio at the center of the Sun (approx.)
 
 # Electroweak constants
-M_ELECTRON = 0.511                      # MeV
+M_ELECTRON = 0.511                      # in MeV
 SW2 = 0.2317                            # squared sine of the weak mixing angle
 # ------------------------------------------------------------------------------------
 
@@ -157,7 +157,7 @@ INFTY = 1e120
 TOL = 1e-6
 # ------------------------------------------------------------------------------------
 
-# BINNING IN ETA ---------------------------------------------------------------------
+# BINNING OVER ZENITH ANGLES ---------------------------------------------------------
 def make_equal_cos_eta_bins(eta_arr, dcos):
     """
     Bin eta grid in equal-width bins in cos(eta).
