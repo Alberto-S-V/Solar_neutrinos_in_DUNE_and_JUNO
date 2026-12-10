@@ -48,7 +48,7 @@ def load_latest(prefix="N_evs", directory="output/N_evs"):
 def minimize_over_xi_DUNE(N_test, N_obs, bgs,
                           both_flux_prior=True):
     """
-    Minimize the chi2 with respect to the nuisance parameters (solar neutrino fluxes and backgrounds normalization).
+    Minimize the chi2 with respect to the nuisance parameters (solar neutrino fluxes, backgrounds and CC events systematics).
     
     Parameters
     ----------
@@ -63,7 +63,7 @@ def minimize_over_xi_DUNE(N_test, N_obs, bgs,
             
     Returns
     -------
-    xi_opt : array of shape (FLUX_PRIORS_ON/OFF, N_FLUXES+XI_BG+XI_CC)
+    xi_opt : array of shape (FLUX_PRIORS_ON/OFF, N_FLUXES+2 (XI_BG and XI_CC))
         Nuisance parameters that minimize the chi2.
     pull : array of shape (2,)
         Pull term to sum to the chi2 due to deviations from the prior.
@@ -797,7 +797,7 @@ def chi2_loop_JUNO(true_osc_params,
               both_flux_prior=True,
               load_N_evs=False, store_N_evs=True,
               hide_progress=True, 
-              Beacom_cuts_flag=False):
+              improved_cuts_flag=False):
     
     """
     Computes the chi2 between true and a set of test oscillation parameters, marginalizing over the solar neutrino fluxes uncertainties.
@@ -889,7 +889,7 @@ def chi2_loop_JUNO(true_osc_params,
                                         Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
                                         bin_edges=bin_edges,
                                         N_Enu_array=N_Enu_array, N_Te_array=N_Te_array,
-                                        Beacom_cuts_flag=Beacom_cuts_flag)
+                                        improved_cuts_flag=improved_cuts_flag)
 
     N_true = (evs_true[B8] + evs_true[HEP])
 
@@ -925,7 +925,7 @@ def chi2_loop_JUNO(true_osc_params,
                                            Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
                                            bin_edges=bin_edges,
                                            N_Enu_array=N_Enu_array, N_Te_array=N_Te_array,
-                                           Beacom_cuts_flag=Beacom_cuts_flag)
+                                           improved_cuts_flag=improved_cuts_flag)
         
         # Store ES events if wanted
         if (store_N_evs): 
@@ -981,7 +981,7 @@ def chi2_loop_axial_NSI_JUNO(true_osc_params,
                         both_flux_prior=True,
                         load_N_evs=False, store_N_evs=True,
                         hide_progress=True, 
-                        Beacom_cuts_flag=False):
+                        improved_cuts_flag=False):
     
     """
     Computes the chi2 between true and a set of test oscillation parameters, marginalizing over the solar neutrino fluxes uncertainties.
@@ -1076,7 +1076,7 @@ def chi2_loop_axial_NSI_JUNO(true_osc_params,
                                                   Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
                                                   bin_edges=bin_edges,
                                                   N_Enu_array=N_Enu_array, N_Te_array=N_Te_array,
-                                                  Beacom_cuts_flag=Beacom_cuts_flag)
+                                                  improved_cuts_flag=improved_cuts_flag)
 
     N_true = (evs_true[B8] + evs_true[HEP])
 
@@ -1109,7 +1109,7 @@ def chi2_loop_axial_NSI_JUNO(true_osc_params,
                                                      Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
                                                      bin_edges=bin_edges,
                                                      N_Enu_array=N_Enu_array, N_Te_array=N_Te_array,
-                                                     Beacom_cuts_flag=Beacom_cuts_flag)
+                                                     improved_cuts_flag=improved_cuts_flag)
         
         # Store ES events if wanted
         if (store_N_evs): 
@@ -1177,56 +1177,3 @@ def chi2_JUNO_react(sinsqrth12, sdm, future=False):
     chi2_JUNO_react = ((sinsqrth12 - sinsqrth12_bf) / sigma_sinsqrth12)**2 + ((sdm - sdm_bf) / sigma_sdm)**2
     
     return chi2_JUNO_react
-
-def add_prior_and_marg(chi2, true_osc_params, test_osc_params, axis=(), add_priors=True):
-    """
-    Given a chi2, adds priors on th12 and dm21 and marginalizes over them.
-
-    Parameters
-    ---------- 
-    chi2 : array of shape (num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_test_eps_e, num_test_eps_u, num_test_eps_d)
-        Chi2 values to which priors will be added.
-    test_osc_params : array of arrays shape (num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_test_eps_e x (3x3x2), num_test_eps_u x (3x3x2), num_test_eps_d x (3x3x2))
-        Parameters scanned over in the chi2.
-    axis : tuple, optional
-        Axes along which to marginalize. Default is () (no marginalization).
-    add_priors : bool, optional
-        If True, adds priors on th12 and dm21. Default is True.
-    
-    Returns
-    -------
-    chi2_prior : array of shape depending on the axes marginalized over. 
-                Example: if axis=(1,2,3,5,6,7,8) (marginalizing over all parameters but th12 and dm21), shape is (num_th12, num_dm21)
-                
-        Chi2 values after adding priors and marginalization.
-    
-    """
-    th12_scan, th13_scan, th23_scan, dcp_scan, dm21_scan, dm31_scan = test_osc_params
-    th12, th13, th23, dcp, dm21, dm31 = true_osc_params
-    
-    # Priors values (can be readjusted if needed)
-    err_dm2 = 0.1e-5 #in eV^2, same as in NuFit v6.0. KamLAND experiment: Reactor on-off antineutrino measurement with KamLAND
-    # err_s2th_sol = 0.033 # three times the error in NuFit v5.3, this is because we take the value from Fig. 7 of Global constraints on non-standard neutrino interactions with quarks and electrons, Coloma et al. 2305.07698
-    err_s2th_sol = 0.0087 # first JUNO results, these are insensitive to NSI and more accurate than the ones from Global constraints on non-standard neutrino interactions...
-
-    # Priors on mass difference and on the sin^2 (2 theta_12)
-    desv_dm2 = (dm21_scan - dm21)**2/err_dm2**2
-    desv_th12 = (np.sin(th12_scan)**2 - np.sin(th12)**2)**2/err_s2th_sol**2
-    # if desv_dm2.shape == (): desv_dm2 = np.broadcast_to(desv_dm2, (1,)) # when deltamscan is a float
-    
-    # In the case we want to marginalize over some parameters without adding a prior
-    if (add_priors == False):
-        desv_dm2 = np.zeros(len(dm21_scan))
-        desv_th12 = np.zeros(len(th12_scan))
-    
-    prior_dm2 = desv_dm2[np.newaxis, np.newaxis, np.newaxis, np.newaxis, :, np.newaxis, np.newaxis, np.newaxis, np.newaxis]
-    prior_theta = desv_th12[:, np.newaxis, np.newaxis, np.newaxis, np.newaxis, np.newaxis, np.newaxis, np.newaxis, np.newaxis]
-
-    chi2_prior = chi2 + prior_dm2 + prior_theta
-
-    chi2_prior_marg = np.min(chi2_prior, axis=(axis)) # marginalization over specified axes
-
-    chi2_prior_marg_sq = np.squeeze(chi2_prior_marg) # to eliminate redundant dimensions 
-
-    return chi2_prior_marg_sq
-

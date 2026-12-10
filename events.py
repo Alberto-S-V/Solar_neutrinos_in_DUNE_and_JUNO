@@ -16,10 +16,16 @@ def exposure_DUNE(yrs, int_type=ES):
     Exposure for DUNE, defined as the number of targets times the number of years, for ES and CC events separately.
     For ES events, the number of targets is given by the number of electrons in the detector, while for CC events it is given by the number of argon nuclei.
 
+    NOTE: We consider the first 6 yrs of operation with a fiducial mass of 20 ktons (Phase I). Afterwards, we consider the operation with a fiducial mass of 40 ktons (Phase II).
+          This ultimately depends on when the third and fourth FD modules are available. 
+          With this assumption, DUNE detector will reach a exposure of 200 kton-years after 8 years of operation.
+          For a detailed discussion of the DUNE exposure, see arXiv:2203.06100 (Tab. 2).
+          Note that arXiv:2203.06100 considers that the third and fourth FD modules would be available after 4 and 6 years of operation, respectively.
+
     Parameters
     ----------
     yrs : float
-        Number of years of operation. DUNE will operate the first 6 years (Phase I) with 1.2 MW and 20 kton, and afterwards (Phase II) with 2 MW and 40 kton.
+        Number of years of operation (see the note to understand the correspondence between years and kton yrs).
     int_type : str, optional
         Interaction type (ES or CC).
 
@@ -29,17 +35,11 @@ def exposure_DUNE(yrs, int_type=ES):
         Exposure in terms of number of targets times years (in seconds), for the given interaction type.
     """
 
-    # NOTE: We have computed the LBL sensitivity corresponding to 300 kton*MW*yrs
-    # According to DUNE, the first 6 yrs of operation will be with 1.2 MW and 
-    # 20 ktons (Phase I). Phase II will use a 2MW beam and 40 kton detector.
-    # (see Tab. 2 in arXiv:2203.06100, or discussion in Sec. III in arXiv:2502.08493).
-    # To get to 300 kton*MW*yrs, this means 6 yrs with 20 kton and 1.2 MW, plus 2 yrs with 40 kton and 2 MW
-
     # First 6 years: 20 kton
     if yrs <= 6: 
         kton_yrs = M_DUNE * yrs
 
-    # After the first 6 years, the fiducial mass increases to 40 kton
+    # We consider that the fiducial mass increases to 40 kton after 6 years of operation. Note that the discussion in arXiv:2203.06100 is slightly different from our assumptions.
     else: 
         kton_yrs = 6 * M_DUNE + (yrs - 6) * 2*M_DUNE
 
@@ -87,10 +87,10 @@ def exposure_JUNO(yrs):
     return expos
 
 # Efficiencies for DUNE
-# Separation of events into inside/outside the cone contributions (80º half-angle cone, different efficiencies for ES and CC events, see arXiv:1808.08232)
+# Separation of events into inside/outside the cone contributions (40º half-angle cone, different efficiencies for ES and CC events, see arXiv:1808.08232)
 def eff_in_out_DUNE(int_type, eff_in_ES=FRAC_IN_ES, eff_out_CC=FRAC_OUT_CC):
     """
-    Separation of events into inside/outside a 80º half-angle cone, see arXiv:1808.08232.
+    Separation of events into inside/outside a 40º half-angle cone, see arXiv:1808.08232.
     This separation yields different efficiencies for ES and CC events.
 
     Parameters
@@ -142,7 +142,7 @@ def FV_JUNO(Te_array):
     
     return fid_vol
 
-def eff_FV_JUNO(Te_array, Beacom_cuts_flag=False):
+def eff_FV_JUNO(Te_array, improved_cuts_flag=False):
     """
     Apply both detection efficiencies and energy-dependent fiducial volume cuts for JUNO, as given in Table 4 of arXiv:2006.17760.
 
@@ -150,7 +150,7 @@ def eff_FV_JUNO(Te_array, Beacom_cuts_flag=False):
     ----------
     Te_array : array-like
         Array of RECONSTRUCTED electron recoil energies (in MeV) for which to compute the efficiency detection times fiducial volume reduction.
-    Beacom_cuts_flag : bool, optional
+    improved_cuts_flag : bool, optional
         Default is False, and the detection efficiencies correspond to the JUNO collaboration (arXiv:2006.17760). If True, apply the detection efficiencies corresponding to arXiv:2510.12873, which increases the detection efficiency by decreasing the deadtime associated to muon vetoes.
     
     Returns
@@ -163,8 +163,8 @@ def eff_FV_JUNO(Te_array, Beacom_cuts_flag=False):
     eff_mid = 0.41
     eff_hi = 0.52
 
-    # Proposed in arXiv:2510.12873 to decrease deadtime down to 11%
-    if Beacom_cuts_flag:
+    # Proposed in arXiv:2510.12873 to decrease deadtime down to 14%
+    if improved_cuts_flag:
 
         eff_low = 0.89
         eff_mid = 0.89
@@ -988,7 +988,7 @@ def Nev_JUNO(osc_params,
              bin_edges=BIN_EDGES_JUNO,
              N_Enu_array=300, N_Te_array=300,   # Attention! at least 300 points to obtain accurate results
              flux_components=FLUX_COMP,
-             Beacom_cuts_flag=False):
+             improved_cuts_flag=False):
     """ 
     Returns the number of events in JUNO per energy/eta bin, for each flux component and for ES and CC rates separately.
 
@@ -1014,7 +1014,7 @@ def Nev_JUNO(osc_params,
         Number of points to use for the neutrino energy and electron recoil energy grids (default: 300 each).
     flux_components : array-like, optional
         List of flux components to be included in the computation (default: B8, HEP).
-    Beacom_cuts_flag : bool, optional
+    improved_cuts_flag : bool, optional
         Whether to apply the proposed detection efficiency in arXiv:1808.08232 due to a lower deadtime cut (default: False).
     
     Returns
@@ -1041,7 +1041,7 @@ def Nev_JUNO(osc_params,
     # Exposure for ES events 
     exposure_ES = exposure_JUNO(yrs=yrs)
     # Energy-dependent efficiency 
-    eff_JUNO = eff_FV_JUNO(Te_rec, Beacom_cuts_flag=Beacom_cuts_flag)
+    eff_JUNO = eff_FV_JUNO(Te_rec, improved_cuts_flag=improved_cuts_flag)
     # Energy resolution of the detector
     sigma_res = RES_JUNO(Te_rec)  
     
@@ -1091,7 +1091,7 @@ def Nev_JUNO_axial_NSI(osc_params,
                        bin_edges,
                        N_Enu_array=300, N_Te_array=300,     # Attention! at least 300 points to obtain accurate results
                        flux_components=FLUX_COMP,
-                       Beacom_cuts_flag=False):
+                       improved_cuts_flag=False):
     """ 
     Returns the number of events in JUNO per energy/eta bin, for each flux component and for ES and CC rates separately.
 
@@ -1119,7 +1119,7 @@ def Nev_JUNO_axial_NSI(osc_params,
         Number of points to use for the neutrino energy and electron recoil energy grids (default: 300 each).
     flux_components : array-like, optional
         List of flux components to be included in the computation (default: B8, HEP).
-    Beacom_cuts_flag : bool, optional
+    improved_cuts_flag : bool, optional
         Whether to apply the proposed detection efficiency in arXiv:1808.08232 due to a lower deadtime cut (default: False).
     
     Returns
@@ -1146,7 +1146,7 @@ def Nev_JUNO_axial_NSI(osc_params,
     # Exposure for ES events 
     exposure_ES = exposure_JUNO(yrs=yrs)
     # Energy-dependent efficiency  
-    eff_JUNO = eff_FV_JUNO(Te_rec, Beacom_cuts_flag=Beacom_cuts_flag)
+    eff_JUNO = eff_FV_JUNO(Te_rec, improved_cuts_flag=improved_cuts_flag)
     # Energy resolution of the detector
     sigma_res = RES_JUNO(Te_rec)
     
