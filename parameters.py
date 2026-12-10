@@ -13,14 +13,13 @@ MEV_TO_CM_1 = EV_TO_CM_1*1e6
 HBAR = 6.582e-16
 S_1_TO_EV = HBAR                        # conversion factor 1 s^-1 = S_1_TO_EV eV
 S_1_TO_MEV = 1e-6 * HBAR
-YRS_TO_SEC = 3.154e7                    # conversion factor 1 year = YRS_TO_SEC seconds
+YRS_TO_SEC = 3.154e7                    # conversion factor 1 yr = YRS_TO_SEC s
 
 # Earth
 R_EARTH_KM = 6371                       # in km
-R_EARTH_CM = R_EARTH_KM * 1e5           # in cm
-R_EARTH = R_EARTH_CM                    # shorthand notation
+R_EARTH = R_EARTH_KM * 1e5              # in cm
 R_EARTH_MEV = R_EARTH * MEV_TO_CM_1     # Earth radius in MeV^-1
-I_RAD = 0.4091                          # inclination of the Earth's orbit in radians
+I_RAD = 0.4091                          # Earth's orbit inclination in radians
 
 # Sun
 R_SUN = 6.957e10                        # in cm
@@ -47,15 +46,15 @@ TE_MAX = 20    # MeV
 # ------------------------------------------------------------------------------------
 
 # DUNE -------------------------------------------------------------------------------
-DUNE_LATITUDE = 44.352          # latitude of DUNE detector location, in degrees
-M_DUNE = 20                     # detector fiducial mass in kton (only for the first 6 years, then it will be 40 kton, see exposure function in events.py)
+DUNE_LATITUDE = 44.352          # DUNE detector latitude, in degrees
+M_DUNE = 20                     # detector fiducial mass in kton for DUNE Phase I (see exposure_DUNE() function in events.py)
 
-# Energy resolution of detector, we take sigma(Te) = SIGMA_RES_DUNE*Te
+# Energy resolution of the detector, we take sigma(Te) = SIGMA_RES_DUNE*Te
 SIGMA_ERES_DUNE = 0.07 
 
 # Bins of reconstructed electron recoil energy for the number of events in DUNE
 DUNE_THRES = 5                  # low energy threshold for solar neutrinos (in MeV)
-BIN_EDGES_DUNE = np.array([5.0, 5.5, 6., 6.5, 7, 8, 8.5, 9, 10, 11, 12, 13, 14, 20]) 
+BIN_EDGES_DUNE = np.array([5.0, 5.5, 6., 6.5, 7, 8, 8.5, 9, 10, 11, 12, 13, 14, 20]) # matches details in App. C.1 of arXiv:1808.08232
 MIDBINS_DUNE = (np.array(BIN_EDGES_DUNE[:-1]) + np.array(BIN_EDGES_DUNE[1:])) / 2
 BIN_SIZES_DUNE = np.diff(BIN_EDGES_DUNE)
 N_TE_BINS_DUNE = len(MIDBINS_DUNE)
@@ -65,7 +64,7 @@ ES = 0
 CC = 1
 
 # CC events
-Q_GS = 1.504                    # CC reaction threshold to reach the ground state of 40^K and create an electron, in MeV - needed for CC xsec, see arXiv:1808.08232
+Q_GS = 1.504                    # CC reaction threshold to reach the ground state of 40^K and create an electron, in MeV - needed for CC xsec, see App. A of arXiv:1808.08232
 
 # Events inside/outside the 40º half-angle cone defined in arXiv:1808.08232
 FRAC_IN_ES = 0.81               # Fraction of ES events INSIDE the cone for B8/hep neutrinos
@@ -75,11 +74,11 @@ OUT = 1
 # ------------------------------------------------------------------------------------
 
 # JUNO -------------------------------------------------------------------------------
-JUNO_LATITUDE = 22              # latitude of JUNO detector location, in degrees
+JUNO_LATITUDE = 22              # JUNO detector latitude, in degrees
 M_JUNO = 20                     # detector fiducial mass in kton
 
 # Bins of energy for the number of events in JUNO
-JUNO_THRES = 2.3                                    # low energy threshold for solar neutrinos (in MeV), value taken from arXiv:2006.11760.
+JUNO_THRES = 2.3                                    # low energy threshold for solar neutrinos (in MeV), conservative value taken from arXiv:2510.12873. The collaboratorion uses 2.0 MeV, as in arXiv:2006.11760
 BIN_EDGES_JUNO = np.arange(JUNO_THRES, 20, 0.1)     # DeltaTe = 0.1 MeV, as in arXiv:2006.11760
 MIDBINS_JUNO = (np.array(BIN_EDGES_JUNO[:-1]) + np.array(BIN_EDGES_JUNO[1:])) / 2
 BIN_SIZES_JUNO = np.diff(BIN_EDGES_JUNO)
@@ -104,23 +103,23 @@ FLUX_COMP = (PP, B8, N13, O15, F17, HEP)
 
 # OSCILLATION PARAMETERS -------------------------------------------------------------
 # Assumed true values for the osc params, in agreement with NuFit v6.1 (2025) 
-SIN22TH_13 = 0.087          # best-fit of NuFit v6.1 
+SIN22TH_13 = 0.087
 TH13 = (0.5*np.arcsin(np.sqrt(SIN22TH_13)))
 TH23 = (43.29*PI/180)  	    # best-fit of NuFit v6.1  
 DCP = 0                     # set to zero for simplicity
 # DCP = (207*PI/180)        # best-fit of NuFit v6.1                         
 LDM  = 2.51e-3              # best-fit of NuFit v6.1  
 
-# Solar parameters taken at the best-fit from JUNO (arXiv: 2511.14593)
-# since this is unaffected by NSI
-# SDM = 4.8e-5             	# in eV^ 2 value used in 2006.11760
-SDM = 7.5e-5                # in eV^ 2
+# Solar parameters taken at the best-fit from JUNO-r (arXiv:2511.14593),
+# since they are mainly unaffected by the presence of NSI.
+# SDM = 4.8e-5             	# in eV^2, value used in 2006.11760
+SDM = 7.5e-5                # in eV^2
 SINSQRD_TH12 = 0.3092 	    # sin^2(theta12) 
 TH12 = (np.arcsin(np.sqrt(SINSQRD_TH12))) 
 S22TH12 = np.sin(2*TH12)**2
 
 TRUE_OSC_PARAMS = (TH12, TH13, TH23, DCP, SDM, LDM)
-# Define a zero NSI matrix for the SM
+#  Zero NSI matrix that corresponds to the SM
 ZERO_NSI_MATRIX = np.zeros((3,3,2))
 # ------------------------------------------------------------------------------------
 
@@ -128,25 +127,25 @@ ZERO_NSI_MATRIX = np.zeros((3,3,2))
 
 # Nuisance parameter for the normalization of the background
 XI_BG = 9
-SIGMA_BG = 0.05                 # we assume a 5% background uncertainty
+SIGMA_BG = 0.05                 # 5% background normalization systematic uncertainty
 # Nuisance parameter for the normalization of the CC events in DUNE
 XI_CC = 10
-SIGMA_CC = 0.03                 # we assume a 3% uncertainty for the CC events in DUNE
+SIGMA_CC = 0.03                 # 3% CC normalization systematic uncertainty (only for DUNE)
 
-# Priors on the solar osc. params (WE WON'T INCLUDE THIS YET)
-# SIGMA_SDM = 0.12/7.5    				# relative error,  taken from latest JUNO results
-# SIGMA_S22TH_SOL = 0.008/S22TH12  		# taken from latest JUNO results, after error propagation
+# Priors on the solar osc. params from JUNO-r (arXiv:2511.14593). They are added later 
+# SIGMA_SDM = 0.12/7.5		
+# SIGMA_S22TH_SOL = 0.008/S22TH12
 
 # Priors on the solar fluxes
 F_PRIORS_ON = 0
 F_PRIORS_OFF = 1
 # We cannot use a determination of solar neutrino fluxes that assumes standard neutrino oscillations;
-# but for SNO we can use the NC measurements, since for vector NSI the xsec remains unaffected, and the total sum 
+# but we can use the NC measurements from SNO, since for vector NSI the xsec remains unaffected, and the total sum 
 # of the probabilities stays the same. We take the relative error (approx 8%) from nucl-ex/0309004  
-# REL_ERR_B8_FLUX = 0.038   # relative error, taken from 2006.11760
+# REL_ERR_B8_FLUX = 0.038   # relative error, used in arXiv:2006.11760, only for SM computations
 REL_ERR_B8_FLUX = 0.08      # relative error
 
-# for the HEP flux, it is very uncertain. We use a theoretical value, in agreement with the prediction 
+# The error in the HEP flux is very uncertain. We use a theoretical value, in agreement with the prediction 
 # of the standard solar model instead: ~16%, according to table 15 in astro-ph/0511337 
 REL_ERR_HEP_FLUX = 0.16     # relative error
 
@@ -165,7 +164,7 @@ def make_equal_cos_eta_bins(eta_arr, dcos):
     Parameters
     ----------
     eta_arr : array
-        Sorted eta values
+        Sorted zenith angle values
     dcos : float
         Bin width in cos(eta), e.g. 0.2. Number of bins will be int(1/dcos).
 
@@ -211,8 +210,8 @@ def make_equal_cos_eta_bins(eta_arr, dcos):
     return bins, edge_indices, eta_edges
 
 # BINNING IN ETA (DUNE) ------------------------------------------------------------------
-ETA_0_DUNE = DUNE_LATITUDE*np.pi/180 - I_RAD            # minimum value of eta for DUNE
-ETA_PEAK_DUNE = DUNE_LATITUDE*np.pi/180 + I_RAD         # peak for DUNE's exposure function: DUNE_LATITUDE (in rad) + I_RAD (Earth's orbit inclination)
+ETA_0_DUNE = DUNE_LATITUDE*np.pi/180 - I_RAD           # minimum value of eta for DUNE
+ETA_PEAK_DUNE = DUNE_LATITUDE*np.pi/180 + I_RAD        # peak for DUNE's exposure function: DUNE_LATITUDE (in rad) + I_RAD (Earth's orbit inclination)
 D_ETA_DUNE = 0.005                                     # spacing in eta
 
 # The array for the nadir angle may be non-uniform, and include denser regions around the peaks
@@ -232,8 +231,8 @@ ETA_MIDBINS_DUNE = (np.array(ETA_BIN_EDGES_DUNE[:-1]) + np.array(ETA_BIN_EDGES_D
 
 # BINNING IN COS ETA (JUNO) --------------------------------------------------------------
 ETA_0_JUNO = 0
-ETA_PEAK_JUNO_SMALL = I_RAD - JUNO_LATITUDE*np.pi/180   # 1st peak for JUNO (smaller peak)
-ETA_PEAK_JUNO = JUNO_LATITUDE*np.pi/180 + I_RAD         # 2nd peak for JUNO
+ETA_PEAK_JUNO_SMALL = I_RAD - JUNO_LATITUDE*np.pi/180   # 1st peak for JUNO's exposure function (smaller peak)
+ETA_PEAK_JUNO = JUNO_LATITUDE*np.pi/180 + I_RAD         # 2nd peak for JUNO's exposure function (larger peak)
 D_ETA_JUNO = 0.005                                      # spacing in eta
 
 # The array for the nadir angle may be non-uniform, and include denser regions around the peaks
