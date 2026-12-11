@@ -48,15 +48,15 @@ def load_latest(prefix="N_evs", directory="output/N_evs"):
 def minimize_over_xi_DUNE(N_test, N_obs, bgs,
                           both_flux_prior=True):
     """
-    Minimize the chi2 with respect to the nuisance parameters (solar neutrino fluxes, backgrounds and CC events systematics).
+    Minimize the chi2 with respect to the nuisance parameters (solar neutrino fluxes, backgrounds and CC signal events systematics).
     
     Parameters
     ----------
-    N_obs : array of shape (IN/OUT, N_eta_bins + 1, N_bins)
+    N_obs : array of shape (IN/OUT, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
         Observed number of events (N_true + bgs).
-    N_test : array of shape (IN/OUT, ES/CC, N_FLUXES, N_eta_bins + 1, N_bins)
+    N_test : array of shape (IN/OUT, ES/CC, N_FLUXES, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
         Expected number of events (assuming test oscillation parameters).
-    bgs : array of shape (IN/OUT, N_eta_bins + 1, N_bins)
+    bgs : array of shape (IN/OUT, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
         Background events.
     both_flux_prior : bool, optional
         If True, returns nuisance parameters with and without flux priors. Default is True.
@@ -71,9 +71,9 @@ def minimize_over_xi_DUNE(N_test, N_obs, bgs,
     """
     
     # Initialization of nuisance parameters
-    xi_opt = np.zeros((2, N_FLUXES+2)) # F_PRIORS_ON/OFF, N_FLUXES + XI_BG + XI_CC
+    xi_opt = np.zeros((2, N_FLUXES+2)) # F_PRIORS_ON/OFF, N_FLUXES + 2 (XI_BG and XI_CC)
     pull = np.zeros(2)
-    # The first dimension indicates if we are using priors on fluxes (0) or not (1) and the second dimension indicates the flux (B8 or hep, ecc.)
+    # The first dimension indicates if we are using priors on fluxes (0) or not (1) and the second dimension indicates the nuisance parameter
     # F_PRIORS_ON = 0
     # F_PRIORS_OFF = 1
     
@@ -83,13 +83,12 @@ def minimize_over_xi_DUNE(N_test, N_obs, bgs,
     # Quantity of interest: the relative error on the fluxes
     rel_err_flux = np.zeros(N_FLUXES)
     rel_err_flux[B8], rel_err_flux[HEP] = REL_ERR_B8_FLUX, REL_ERR_HEP_FLUX
-    
     # -----------------------------------------------------------------------------
     # -----------------------------------------------------------------------------
 
     # Find the nuisance parameters that minimize the chi2. 
     # We first define the system of eqs that give the minimum of the chi2,
-    # that is, find x_i = {a,b,c,d} such that d(chi2)/dx |_{x_i} = 0.
+    # that is, find xi_r = {a,b,c,d} such that d(chi2)/dxi |_{xi_r} = 0.
     # where a,b are the nuisance parameters for the B8 and hep fluxes respectively, 
     # and c and d introduce the systematics for the background and the CC events.
     # The system of equations is given by:
@@ -97,7 +96,8 @@ def minimize_over_xi_DUNE(N_test, N_obs, bgs,
     #       B12*a + A2*b + B23*c + B24*d + C2 = 0 (eq. HEP flux)
     #       B13*a + B23*b + A3*c + B34*d + C3 = 0 (eq. backgrounds)
     #       B14*a + B24*b + B34*c + A4*d + C4 = 0 (eq. CC events)
-    # where the coefficients Ax, Bxy and Cx are defined by the equations below. We solve this system of equations to find the values of a,b,c,d that minimize the chi2.
+    # where the coefficients Ax, Bxy and Cx are defined by the equations below. 
+    # We solve this system of equations to find the values of a,b,c,d that minimize the chi2.
     # Some definitions to simplify the notation:
     # chi_ijk == (N_test_ijk - N_obs_ijk)/N_obs_ijk, where i,j,k indicate the indices for i=energy bin j=eta bin and k=IN/OUT contributions, respectively. 
     # Then, we can decompose chi_ijk = chi_ijk_0 + a * chi_ijk_B8 + b * chi_ijk_HEP + c * chi_ijk_BG + d * chi_ijk_CC.
@@ -107,10 +107,9 @@ def minimize_over_xi_DUNE(N_test, N_obs, bgs,
     N_test_CC_B8 = N_test[:, CC, B8]
     N_test_CC_HEP = N_test[:, CC, HEP]
 
-    # The error in each eta/Te bin is defined as sigma_ij^2 = N_{obs, ij}
+    # The error in each eta/Te bin is defined as sigma_ij^2 = N_obs_ij
     # However if N_obs_ij == 0, 1/sigma_ij^2 -> infty. We avoid this by setting the
-    # value of sigma_squared_ij -> infty for these entries, so 1/sigma_ij^2 = 0 and 
-    # they don't contribute
+    # value of  N_obs_ij -> infty for these entries, so 1/sigma_ij^2 = 0 and they don't contribute
     N_obs_ijk = np.where(N_obs < TOL, INFTY, N_obs)
 
     chi_ijk_0 = (N_test_ES_B8 + N_test_ES_HEP + N_test_CC_B8 + N_test_CC_HEP + bgs - N_obs_ijk) / (N_obs_ijk)
@@ -146,7 +145,7 @@ def minimize_over_xi_DUNE(N_test, N_obs, bgs,
     A3 += A3_sum
     A4 += A4_sum
 
-    # Solve the linear system of equations defined by Ax + C = 0, where x = (a,b,c,d) and A is the matrix defined by the coefficients Ax and Bxy.
+    # Solve the linear system of equations defined by Mx + C = 0, where x = (a,b,c,d) and M is the matrix defined by the coefficients Ax and Bxy.
     M = np.array([
     [A1,  B12, B13, B14],
     [B12, A2,  B23, B24],
@@ -175,7 +174,7 @@ def minimize_over_xi_DUNE(N_test, N_obs, bgs,
         A3 += A3_sum
         A4 += A4_sum
 
-        # Solve the linear system of equations defined by Ax + C = 0, where x = (a,b,c,d) and A is the matrix defined by the coefficients Ax and Bxy.
+        # Solve the linear system of equations defined by Mx + C = 0, where x = (a,b,c,d) and M is the matrix defined by the coefficients Ax and Bxy.
         M = np.array([
         [A1,  B12, B13, B14],
         [B12, A2,  B23, B24],
@@ -198,8 +197,10 @@ def minimize_over_xi_DUNE(N_test, N_obs, bgs,
     pull_cc = ( xi_opt[F_PRIORS_ON, XI_CC] / SIGMA_CC )**2
 
     pull[F_PRIORS_ON] = pull_B8 + pull_HEP + pull_bg + pull_cc
+
+    # In the case without priors on the solar fluxes, we only have the pull term for the background and the CC systematics
     pull_nofluxprior = ( xi_opt[F_PRIORS_OFF, XI_BG] / SIGMA_BG )**2 + ( xi_opt[F_PRIORS_OFF, XI_CC] / SIGMA_CC )**2
-    pull[F_PRIORS_OFF] = pull_nofluxprior # in the case without priors on fluxes, we only have the pull term for the background and the CC systematics
+    pull[F_PRIORS_OFF] = pull_nofluxprior
     
     return xi_opt, pull
 
@@ -210,7 +211,7 @@ def chi2_DUNE(N_pred, N_obs):
     Parameters
     ----------
     N_pred : array of shape (IN/OUT, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
-        Predicted number of events (assuming test oscillation parameters).
+        Predicted number of events (assuming test oscillation parameters), including signal and backgrounds.
     N_obs : array of shape (IN/OUT, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
         Observed number of events. N_true (assuming true oscillation parameters) + background events.
 
@@ -239,21 +240,21 @@ def chi2_loop_DUNE(true_osc_params,
                    load_N_evs=False, store_N_evs=True,
                    hide_progress=True):
     """
-    Computes the chi2 between the number of events computed for the true and test oscillation parameters, marginalizing over the solar neutrino flux and background normalizations.
-    The chi2 is computed inside and outside the selection cone separately, then summed.
+    Computes the chi2 between the number of events computed for the true and test oscillation parameters, marginalizing over the nuisance parameters for the solar neutrino flux and background and CC signal events normalization.
+    The chi2 is computed for the samples inside and outside the selection cone separately, then summed.
 
     Parameters
     ----------
     true_osc_params : array-like  
         True oscillation parameters, (th12, th13, th23, dcp, dm21, dm31).
     test_osc_params : array of shape (num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31)
-        Test oscillation parameters to scan over. For each dimension, there is a number of oscillation parameters to scan over.
+        Test oscillation parameters to scan over.
     test_eps_X_matrix : array-like of shape (# NSI matrices, 3, 3, 2)
         Array of test NSI matrices for electron/up/down-quark NSI to scan over.
     yrs : float
         Number of years of operation.
-    fW_detector : float
-        Exposure function for the detector and a given neutrino trajectory.
+    fW_detector : function
+        Exposure as a function of the neutrino trajectory, for a given detector.
     Ne_Sun : array-like
         Electron density [number of e-/cm^3] in the Sun.
     fluxes : array-like of functions
@@ -261,29 +262,31 @@ def chi2_loop_DUNE(true_osc_params,
     flux_norm : array-like
         Solar fluxes normalization for each component.
     true_eps_X_matrix : array, optional
-        True NSI matrix for electron/up/down-quark NSI. Default is zero matrix.
+        True NSI matrix for electron/up/down-quark NSI (default: ZERO_NSI_MATRIX).
     bin_edges : array-like, optional
         Bin edges for integration (default: BIN_EDGES_DUNE).
     N_Enu_array, N_Te_array : int, optional
         Number of points to use for the neutrino energy and electron recoil energy grids (default: 300 each).
     both_flux_prior : bool, optional
-        If True, returns chi2 with and without priors in the flux normalization. (default: True).
+        If True, returns chi2 with and without priors in the flux normalization (default: True).
     load/store_N_evs : bool, optional
-        Whether to load/store the number of events for each set of parameters. (default: False for load, True for store).
+        Whether to load/store the number of events for each set of parameters (default: False for load, True for store).
     hide_progress : bool, optional
-        Whether to hide the progress bar during computation. (default: True).
+        Whether to hide the progress bar during computation (default: True).
         
     Returns
     -------
     chi2_tot_fluxprior : array of shape (num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
-        Chi2 values with flux priors.
+        Chi2 values with flux priors for test parameters.
     chi2_in_out : array of shape (IN/OUT, FLUX_PRIORS_ON/OFF, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
         Chi2 values inside and outside the cone.
     chi2_without_fluxprior : array, optional
-        Chi2 values without flux priors (only if both_flux_prior == True).  
+        Chi2 values without flux priors (only if both_flux_prior == True).
+    xi_opt_mat : array of shape (FLUX_PRIORS_ON/OFF, N_FLUXES+2, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
+        Nuisance parameters that minimize the chi2 for test parameters. 
 
-    If both_flux_prior == True, the output is chi2_tot_fluxprior, chi2_without_fluxprior, chi2_in_out.
-    If both_flux_prior == False, the output is chi2_tot_fluxprior, chi2_in_out.
+    If both_flux_prior == True, the output is chi2_tot_fluxprior, chi2_without_fluxprior, chi2_in_out, xi_opt_mat.
+    If both_flux_prior == False, the output is chi2_tot_fluxprior, chi2_in_out, xi_opt_mat.
     """
 
     th12_scan, th13_scan, th23_scan, dcp_scan, dm21_scan, dm31_scan = test_osc_params
@@ -292,7 +295,7 @@ def chi2_loop_DUNE(true_osc_params,
     # First dimension of test_eps_X_matrix must indicate the number of NSI matrices to scan over (different for each type of NSI)
     num_eps_e, num_eps_u, num_eps_d = test_eps_e_matrix.shape[0], test_eps_u_matrix.shape[0], test_eps_d_matrix.shape[0]
 
-    # Initialization of nuisance parameters,  First index: FLUX_PRIORS_ON/OFF, second index: N_FLUXES+XI_BG, rest: oscillation parameters
+    # Initialization of nuisance parameters. First index: FLUX_PRIORS_ON/OFF, second index: N_FLUXES+XI_BG+XI_CC, rest: oscillation parameters
     xi_opt_mat = np.zeros((2, N_FLUXES+2, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)) 
 
     # Initialize chi2 variables. First index: IN/OUT, second index: FLUX_PRIORS_ON/OFF, rest: oscillation parameters
@@ -306,11 +309,12 @@ def chi2_loop_DUNE(true_osc_params,
                                  2, 2,                      # IN/OUT, ES/CC
                                  N_FLUXES, 
                                  N_ETA_BINS_DUNE + 1,
-                                 len(BIN_EDGES_DUNE) - 1)) 
+                                 N_TE_BINS_DUNE)) 
 
-    # Check that the loaded number of events correspond to the current parameters (optional)
+    # Load number of events and check that they correspond to the current parameters (optional)
     if (load_N_evs): 
-        evs_test_all, load_true_params, load_test_params, load_test_eps_e, load_test_eps_u, load_test_eps_d  = load_latest(prefix="N_evs", directory="Files/N_evs") # ATTENTION!! : Loading the latest saved file
+        # ATTENTION!! : It loads the latest saved file
+        evs_test_all, load_true_params, load_test_params, load_test_eps_e, load_test_eps_u, load_test_eps_d  = load_latest(prefix="N_evs", directory="Files/N_evs")
         if (not ( np.array_equal(true_osc_params, load_true_params) and 
                   np.array_equal(test_osc_params, load_test_params) and 
                   np.array_equal(test_eps_e_matrix, load_test_eps_e) and 
@@ -318,24 +322,24 @@ def chi2_loop_DUNE(true_osc_params,
                   np.array_equal(test_eps_d_matrix, load_test_eps_d) )):
             print("ERROR: Loaded N_evs do not correspond to the current parameters. Recompute N_evs")
 
-    # Compute true events. evs_true shape: (IN/OUT, ES/CC, NUM_FLUXES, N_ETA_BINS_DUNE + 1, len(bin_edges) - 1)
+    # Compute true events. evs_true shape: (IN/OUT, ES/CC, N_FLUXES, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
     evs_true, Te_rec = evs.Nev_in_out_DUNE(osc_params=true_osc_params, 
-                                        eps_matrix_e=true_eps_e_matrix, 
-                                        eps_matrix_u=true_eps_u_matrix, 
-                                        eps_matrix_d=true_eps_d_matrix,
-                                        yrs=yrs,
-                                        fW_detector=fW_detector,
-                                        Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
-                                        bin_edges=bin_edges,
-                                        N_Enu_array=N_Enu_array, N_Te_array=N_Te_array)
+                                           eps_matrix_e=true_eps_e_matrix, 
+                                           eps_matrix_u=true_eps_u_matrix, 
+                                           eps_matrix_d=true_eps_d_matrix,
+                                           yrs=yrs,
+                                           fW_detector=fW_detector,
+                                           Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
+                                           bin_edges=bin_edges,
+                                           N_Enu_array=N_Enu_array, N_Te_array=N_Te_array)
 
     # Sum over flux components and over interaction type (ES/CC)
     N_true = (evs_true[:, :, B8] + evs_true[:, :, HEP]).sum(axis=1)
 
-    # Read background events for DUNE, shape: (IN/OUT, N_ETA_BINS_DUNE + 1, len(bin_edges) - 1)
+    # Read background events for DUNE, shape: (IN/OUT, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
     bg_per_bin, _ = evs.background_events_DUNE(Te_rec=Te_rec, yrs=yrs, bin_edges=bin_edges)
 
-    # Total observed events, including backgrounds. N_obs shape: (IN/OUT, N_ETA_BINS_DUNE + 1, len(bin_edges) - 1)
+    # Total observed events, including backgrounds. N_obs shape: (IN/OUT, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
     N_obs = N_true + bg_per_bin 
 
     indices_for_loop = product(range(num_th12), range(num_th13), range(num_th23), 
@@ -343,25 +347,25 @@ def chi2_loop_DUNE(true_osc_params,
                                range(num_eps_e), range(num_eps_u), range(num_eps_d))
     N_indices = num_th12 * num_th13 * num_th23 * num_dcp * num_dm21 * num_dm31 * num_eps_u * num_eps_d * num_eps_e
 
-    # Iterate over test oscillation parameters and NSI parameters, compute the predicted events, minimize over nuisance parameters and compute chi2 for each set of parameters. 
+    # Iterate over test oscillation parameters and NSI parameters, compute the predicted events, minimize over nuisance parameters and compute chi2 for each set of parameters
     for g, h, i, j, k, l, m, n, p in tqdm(iterable=indices_for_loop, total=N_indices, disable=hide_progress):
 
         test_osc_params_loop = th12_scan[g], th13_scan[h], th23_scan[i], dcp_scan[j], dm21_scan[k], dm31_scan[l]
         
-        # Load or compute predicted events. evs_test shape: (IN/OUT, NUM_FLUXES, N_ETA_BINS_DUNE + 1, len(bin_edges) - 1)
+        # Load or compute predicted events. evs_test shape: (IN/OUT, N_FLUXES, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
         if (load_N_evs): 
             evs_test = evs_test_all[g, h, i, j, k, l, m, n, p, :]
 
         else:
             evs_test, _ = evs.Nev_in_out_DUNE(osc_params=test_osc_params_loop,
-                                         eps_matrix_e=test_eps_e_matrix[m],
-                                         eps_matrix_u=test_eps_u_matrix[n],
-                                         eps_matrix_d=test_eps_d_matrix[p],
-                                         yrs=yrs,
-                                         fW_detector=fW_detector,
-                                         Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
-                                         bin_edges=bin_edges,
-                                         N_Enu_array=N_Enu_array, N_Te_array=N_Te_array)
+                                              eps_matrix_e=test_eps_e_matrix[m],
+                                              eps_matrix_u=test_eps_u_matrix[n],
+                                              eps_matrix_d=test_eps_d_matrix[p],
+                                              yrs=yrs,
+                                              fW_detector=fW_detector,
+                                              Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
+                                              bin_edges=bin_edges,
+                                              N_Enu_array=N_Enu_array, N_Te_array=N_Te_array)
         
         # Store events if desired
         if (store_N_evs): 
@@ -369,42 +373,45 @@ def chi2_loop_DUNE(true_osc_params,
 
         # Compute nuisance parameters that minimize chi2 and store them
         xi_opt, pulls = minimize_over_xi_DUNE(N_test=evs_test, 
-                                                 N_obs=N_obs, 
-                                                 bgs=bg_per_bin, 
-                                                 both_flux_prior=both_flux_prior)
+                                              N_obs=N_obs, 
+                                              bgs=bg_per_bin, 
+                                              both_flux_prior=both_flux_prior)
         
-        xi_opt_mat[F_PRIORS_ON, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_ON, :]    # with priors in the fluxes
-        xi_opt_mat[F_PRIORS_OFF, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_OFF, :]  # without priors in the fluxes
+        xi_opt_mat[F_PRIORS_ON, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_ON, :]    # with priors in the solar fluxes
+        xi_opt_mat[F_PRIORS_OFF, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_OFF, :]  # without priors in the solar fluxes
         
-        # Predicted events that minimize the chi2
+        # Predicted events that minimize the chi2, with nuisance parameters on solar fluxes, backgrounds and CC events
         N_pred = (evs_test[:, ES, B8] * ( 1 + xi_opt[F_PRIORS_ON, B8] ) + 
                   evs_test[:, ES, HEP] * ( 1 + xi_opt[F_PRIORS_ON, HEP] ) +
                   evs_test[:, CC, B8] * ( 1 + xi_opt[F_PRIORS_ON, B8] + xi_opt[F_PRIORS_ON, XI_CC] ) +
                   evs_test[:, CC, HEP] * ( 1 + xi_opt[F_PRIORS_ON, HEP] + xi_opt[F_PRIORS_ON, XI_CC] ) +
-                  bg_per_bin * ( 1 + xi_opt[F_PRIORS_ON, XI_BG] ) )        # here we also include the background nuisance parameter
+                  bg_per_bin * ( 1 + xi_opt[F_PRIORS_ON, XI_BG] ) )
+        # N_pred shape: (IN/OUT, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
         
         # Compute the chi2 value for IN/OUT contributions
         chi2_value = chi2_DUNE(N_obs=N_obs, N_pred=N_pred) 
 
-        # The chi2 dimensions are (IN/OUT, F_PRIORS_ON/OFF, th12_scan, th13_scan, th23_scan, dcp_scan, dm21_scan, dm31_scan, test_eps_e_matrix, test_eps_u_matrix, test_eps_d_matrix)
+        # The chi2_in_out dimensions are (IN/OUT, F_PRIORS_ON/OFF, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
         chi2_in_out[IN, F_PRIORS_ON, g, h, i, j, k, l, m, n, p] = chi2_value[IN] 
         chi2_in_out[OUT, F_PRIORS_ON, g, h, i, j, k, l, m, n, p] = chi2_value[OUT]
+        
         # We add the IN/OUT contributions and the pull terms to the total chi2
+        # The chi2_tot dimensions are (IN/OUT, F_PRIORS_ON/OFF, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
         chi2_tot[F_PRIORS_ON, g, h, i, j, k, l, m, n, p] = chi2_in_out[IN, F_PRIORS_ON, g, h, i, j, k, l, m, n, p] + chi2_in_out[OUT, F_PRIORS_ON, g, h, i, j, k, l, m, n, p] + pulls[F_PRIORS_ON]
 
-        # If we also want to compute the chi2 without priors on the fluxes, we repeat the procedure using the nuisance parameters obtained without priors on the fluxes. 
+        # If we also want to compute the chi2 without priors on the fluxes, we repeat the procedure using the nuisance parameters obtained without priors on the fluxes
         if both_flux_prior == True:
             N_pred = (evs_test[:, ES, B8] * ( 1 + xi_opt[F_PRIORS_OFF, B8] ) + 
                       evs_test[:, ES, HEP] * ( 1 + xi_opt[F_PRIORS_OFF, HEP] ) +
                       evs_test[:, CC, B8] * ( 1 + xi_opt[F_PRIORS_OFF, B8] + xi_opt[F_PRIORS_OFF, XI_CC] ) +
                       evs_test[:, CC, HEP] * ( 1 + xi_opt[F_PRIORS_OFF, HEP] + xi_opt[F_PRIORS_OFF, XI_CC] ) +
-                      bg_per_bin * ( 1 + xi_opt[F_PRIORS_OFF, XI_BG] ) )        # here we also include the background nuisance parameter
+                      bg_per_bin * ( 1 + xi_opt[F_PRIORS_OFF, XI_BG] ) )
             
             chi2_value = chi2_DUNE(N_obs=N_obs, N_pred=N_pred) 
 
             chi2_in_out[IN, F_PRIORS_OFF, g, h, i, j, k, l, m, n, p] = chi2_value[IN]
             chi2_in_out[OUT, F_PRIORS_OFF, g, h, i, j, k, l, m, n, p] = chi2_value[OUT]
-            # In this case, we only add the pull term for the background systematics, since we are not including priors on the fluxes.
+            # In this case, we only add the pull term for the background and CC events systematics, since we are not including priors on the fluxes
             chi2_tot[F_PRIORS_OFF, g, h, i, j, k, l, m, n, p] = chi2_in_out[IN, F_PRIORS_OFF, g, h, i, j, k, l, m, n, p] + chi2_in_out[OUT, F_PRIORS_OFF, g, h, i, j, k, l, m, n, p] + pulls[F_PRIORS_OFF]
     
     # Store the number of events if desired, along with its corresponding parameters
@@ -420,93 +427,98 @@ def chi2_loop_DUNE(true_osc_params,
 
 # FOR AXIAL NSI ONLY --------------------------------------------------------------------------------------------------------------------------
 def chi2_loop_axial_NSI_DUNE(true_osc_params, 
-                        test_osc_params, 
-                        test_eps_e_matrix, test_eps_u_matrix, test_eps_d_matrix,  
-                        dens_matrix_eta_Enu,
-                        yrs,
-                        fW_detector,
-                        Ne_Sun, fluxes, flux_norm, 
-                        true_eps_e_matrix=ZERO_NSI_MATRIX, true_eps_u_matrix=ZERO_NSI_MATRIX, true_eps_d_matrix=ZERO_NSI_MATRIX,
-                        bin_edges=BIN_EDGES_DUNE, 
-                        N_Enu_array=300, N_Te_array=300,
-                        both_flux_prior=True,
-                        load_N_evs=False, store_N_evs=True,
-                        hide_progress=True):
+                             test_osc_params, 
+                             test_eps_e_matrix, test_eps_u_matrix, test_eps_d_matrix,  
+                             dens_matrix_eta_Enu,
+                             yrs,
+                             fW_detector,
+                             Ne_Sun, fluxes, flux_norm, 
+                             true_eps_e_matrix=ZERO_NSI_MATRIX, true_eps_u_matrix=ZERO_NSI_MATRIX, true_eps_d_matrix=ZERO_NSI_MATRIX,
+                             bin_edges=BIN_EDGES_DUNE, 
+                             N_Enu_array=300, N_Te_array=300,
+                             both_flux_prior=True,
+                             load_N_evs=False, store_N_evs=True,
+                             hide_progress=True):
     """
-    Computes the chi2 between true and a set of test oscillation parameters, marginalizing over the solar neutrino fluxes uncertainties.
-    The chi2 is computed inside and outside the cone separately, then summed.
+    Computes the chi2 between the number of events computed for the true and test oscillation parameters, marginalizing over the nuisance parameters for the solar neutrino flux and background and CC signal events normalization.
+    The chi2 is computed for the samples inside and outside the selection cone separately, then summed.
+    This function is specifically designed for the case of axial NSI, where the density matrix is not modified by the NSI parameters.
 
     Parameters
     ----------
-    true_osc_params : array containing (th12_true, th13_true, th23_true, dcp_true, dm21_true, dm31_true)
-        True oscillation parameters 
+    true_osc_params : array-like  
+        True oscillation parameters, (th12, th13, th23, dcp, dm21, dm31).
     test_osc_params : array of shape (num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31)
-        Arrays of test oscillation parameters to scan over.
-    test_eps_e_matrix : array
-        Array of test NSI matrices for electron-type NSI to scan over.
-    test_eps_u_matrix : array
-        Array of test NSI matrices for up-quark-type NSI to scan over.
-    test_eps_d_matrix : array   
-        Array of test NSI matrices for down-quark-type NSI to scan over.
-    true_eps_e_matrix : array, optional
-        True NSI matrix for electron-type NSI. Default is zero matrix.
-    true_eps_u_matrix : array, optional
-        True NSI matrix for up-quark-type NSI. Default is zero matrix.
-    true_eps_d_matrix : array, optional
-        True NSI matrix for down-quark-type NSI. Default is zero matrix.
-    dens_matrix_eta_Enu : array of shape (N_eta_bins + 1, N_bins)
-        Precomputed density matrix for the SM (since axial NSI do not modify it) as a function of eta and E.
-    bin_edges : array, optional
-        Bin edges for the energy bins used in the analysis. Default is bin_edges_DUNE.
-    yrs : int, optional
-        Exposure time in years. Default is 5 years.
-    Ne_Sun : array, optional
-        Electron density profile of the Sun. Default is Necm.
-    fluxes : array, optional
-        Solar neutrino fluxes. Default is solar_flux.
-    flux_norm : array, optional
-        Normalization factor for the solar neutrino fluxes. Default is solar_flux_norm.
+        Test oscillation parameters to scan over.
+    test_eps_X_matrix : array-like of shape (# NSI matrices, 3, 3, 2)
+        Array of test NSI matrices for electron/up/down-quark NSI to scan over.
+        The NSI must leave the density matrix unchanged.
+    dens_matrix_eta_Enu : array of shape (N_ETA_BINS_DUNE + 1, N_Enu_array, 3, 3)
+        Precomputed density matrix for the SM (since axial NSI do not modify it) as a function of eta and Enu.
+    yrs : float
+        Number of years of operation.
+    fW_detector : function
+        Exposure as a function of the neutrino trajectory, for a given detector.
+    Ne_Sun : array-like
+        Electron density [number of e-/cm^3] in the Sun.
+    fluxes : array-like of functions
+        Solar neutrino fluxes for each component, as a function of the neutrino energy.
+    flux_norm : array-like
+        Solar fluxes normalization for each component.
+    true_eps_X_matrix : array, optional
+        True NSI matrix for electron/up/down-quark NSI (default: ZERO_NSI_MATRIX).
+    bin_edges : array-like, optional
+        Bin edges for integration (default: BIN_EDGES_DUNE).
+    N_Enu_array, N_Te_array : int, optional
+        Number of points to use for the neutrino energy and electron recoil energy grids (default: 300 each).
     both_flux_prior : bool, optional
-        If True, returns chi2 with and without flux priors. Default is True.
-            
-        With both_flux_prior == True, the output is chi2_tot_fluxprior, chi2_without_fluxprior, chi2_in_out
-        If both_flux_prior == False, the output is chi2_tot_fluxprior, chi2_in_out.
+        If True, returns chi2 with and without priors in the flux normalization (default: True).
+    load/store_N_evs : bool, optional
+        Whether to load/store the number of events for each set of parameters (default: False for load, True for store).
+    hide_progress : bool, optional
+        Whether to hide the progress bar during computation (default: True).
     
     Returns
     -------
     chi2_tot_fluxprior : array of shape (num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
-        Chi2 values with flux priors.
+        Chi2 values with flux priors for test parameters.
     chi2_in_out : array of shape (IN/OUT, FLUX_PRIORS_ON/OFF, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
         Chi2 values inside and outside the cone.
     chi2_without_fluxprior : array, optional
-        Chi2 values without flux priors (only if both_flux_prior == True).  
+        Chi2 values without flux priors (only if both_flux_prior == True).
+    xi_opt_mat : array of shape (FLUX_PRIORS_ON/OFF, N_FLUXES+2, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
+        Nuisance parameters that minimize the chi2 for test parameters. 
+
+    If both_flux_prior == True, the output is chi2_tot_fluxprior, chi2_without_fluxprior, chi2_in_out, xi_opt_mat.
+    If both_flux_prior == False, the output is chi2_tot_fluxprior, chi2_in_out, xi_opt_mat.
     """
 
     th12_scan, th13_scan, th23_scan, dcp_scan, dm21_scan, dm31_scan = test_osc_params
     
     num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31 = len(th12_scan), len(th13_scan), len(th23_scan), len(dcp_scan), len(dm21_scan), len(dm31_scan)
+    # First dimension of test_eps_X_matrix must indicate the number of NSI matrices to scan over (different for each type of NSI)
     num_eps_e, num_eps_u, num_eps_d = test_eps_e_matrix.shape[0], test_eps_u_matrix.shape[0], test_eps_d_matrix.shape[0] # first dimension of the array must indicate different several test matrix
 
-    # Initialization of nuisance parameters
+    # Initialization of nuisance parameters. First index: FLUX_PRIORS_ON/OFF, second index: N_FLUXES+XI_BG+XI_CC, rest: oscillation parameters
     xi_opt_mat = np.zeros((2, N_FLUXES+2, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)) 
-    # Dimension explanation: first index: flux prior on/off, second index: flux component, rest: oscillation parameters
 
-    # By default:
-    # F_PRIORS_ON = 0
-    # F_PRIORS_OFF = 1
-    # Initialize chi2 variables. First index: IN/OUT, second index: flux priors on/off, rest: oscillation parameters
+    # Initialize chi2 variables. First index: IN/OUT, second index: FLUX_PRIORS_ON/OFF, rest: oscillation parameters
     chi2_in_out = np.zeros((2, 2, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)) 
     chi2_tot = np.zeros((2, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d))
+    
+    # Store the number of events for each set of test parameters (optional)
     if (store_N_evs):
         evs_test_all = np.zeros((num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, 
                                  num_eps_e, num_eps_u, num_eps_d, 
                                  2, 2,                    # IN/OUT, ES/CC
                                  N_FLUXES, 
                                  N_ETA_BINS_DUNE + 1,
-                                 len(MIDBINS_DUNE))) # Store the number of ES events for each set of test parameters (if desired)
+                                 N_TE_BINS_DUNE))
 
-    if (load_N_evs): 
-        evs_test_all, load_true_params, load_test_params, load_test_eps_e, load_test_eps_u, load_test_eps_d  = load_latest(prefix="N_evs", directory="Files/N_evs") # ATTENTION!! : Loading the latest saved file
+    # Load number of events and check that they correspond to the current parameters (optional)
+    if (load_N_evs):
+        # ATTENTION!! : It loads the latest saved file
+        evs_test_all, load_true_params, load_test_params, load_test_eps_e, load_test_eps_u, load_test_eps_d  = load_latest(prefix="N_evs", directory="Files/N_evs")
         if (not ( np.array_equal(true_osc_params, load_true_params) and 
                   np.array_equal(test_osc_params, load_test_params) and 
                   np.array_equal(test_eps_e_matrix, load_test_eps_e) and 
@@ -514,53 +526,54 @@ def chi2_loop_axial_NSI_DUNE(true_osc_params,
                   np.array_equal(test_eps_d_matrix, load_test_eps_d) )):
             print("ERROR: Loaded N_evs do not correspond to the current parameters. Recompute N_evs")
 
-    # Compute true events inside/outside cone
-    # output has dimensions: (IN/OUT, N_FLUXES, N_bins)
+    # Compute true events. evs_true shape: (IN/OUT, ES/CC, N_FLUXES, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
     evs_true, Te_rec = evs.Nev_in_out_DUNE_axial_NSI(osc_params=true_osc_params, 
-                                                eps_matrix_e=true_eps_e_matrix, 
-                                                eps_matrix_u=true_eps_u_matrix, 
-                                                eps_matrix_d=true_eps_d_matrix,
-                                                dens_matrix_eta_Enu=dens_matrix_eta_Enu,
-                                                yrs=yrs,
-                                                fW_detector=fW_detector,
-                                                Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
-                                                bin_edges=bin_edges,
-                                                N_Enu_array=N_Enu_array, N_Te_array=N_Te_array)
+                                                     eps_matrix_e=true_eps_e_matrix, 
+                                                     eps_matrix_u=true_eps_u_matrix, 
+                                                     eps_matrix_d=true_eps_d_matrix,
+                                                     dens_matrix_eta_Enu=dens_matrix_eta_Enu,
+                                                     yrs=yrs,
+                                                     fW_detector=fW_detector,
+                                                     Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
+                                                     bin_edges=bin_edges,
+                                                     N_Enu_array=N_Enu_array, N_Te_array=N_Te_array)
 
     # Sum over flux components and over interaction type (ES/CC)
     N_true = (evs_true[:, :, B8] + evs_true[:, :, HEP]).sum(axis=1)
 
-    # read bg events per bin, for IN and OUT separately
+    # Read background events for DUNE, shape: (IN/OUT, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
     bg_per_bin, _ = evs.background_events_DUNE(Te_rec=Te_rec, yrs=yrs, bin_edges=bin_edges)
 
-    N_obs = N_true + bg_per_bin # total observed events, including background dimensions of N_obs: (IN/OUT, N_bins, N_eta_bins+1)
+    # Total observed events, including backgrounds. N_obs shape: (IN/OUT, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
+    N_obs = N_true + bg_per_bin
 
     indices_for_loop = product(range(num_th12), range(num_th13), range(num_th23), 
                                range(num_dcp), range(num_dm21), range(num_dm31), 
                                range(num_eps_e), range(num_eps_u), range(num_eps_d))
     N_indices = num_th12 * num_th13 * num_th23 * num_dcp * num_dm21 * num_dm31 * num_eps_u * num_eps_d * num_eps_e
+    
+    # Iterate over test oscillation parameters and NSI parameters, compute the predicted events, minimize over nuisance parameters and compute chi2 for each set of parameters 
     for g, h, i, j, k, l, m, n, p in tqdm(iterable=indices_for_loop, total=N_indices, disable=hide_progress):
 
         test_osc_params_loop = th12_scan[g], th13_scan[h], th23_scan[i], dcp_scan[j], dm21_scan[k], dm31_scan[l]
         
-        # Load or compute predicted events inside/outside cone
-        # dimensions: (IN/OUT, N_FLUXES, N_eta_bins + 1, N_bins)
+        # Load or compute predicted events. evs_test shape: (IN/OUT, N_FLUXES, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
         if (load_N_evs): 
             evs_test = evs_test_all[g, h, i, j, k, l, m, n, p, :]
 
         else:
             evs_test, _ = evs.Nev_in_out_DUNE_axial_NSI(osc_params=test_osc_params_loop,
-                                                   eps_matrix_e=test_eps_e_matrix[m],
-                                                   eps_matrix_u=test_eps_u_matrix[n],
-                                                   eps_matrix_d=test_eps_d_matrix[p],
-                                                   dens_matrix_eta_Enu=dens_matrix_eta_Enu,
-                                                   yrs=yrs,
-                                                   fW_detector=fW_detector,
-                                                   Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
-                                                   bin_edges=bin_edges,
-                                                   N_Enu_array=N_Enu_array, N_Te_array=N_Te_array)
+                                                        eps_matrix_e=test_eps_e_matrix[m],
+                                                        eps_matrix_u=test_eps_u_matrix[n],
+                                                        eps_matrix_d=test_eps_d_matrix[p],
+                                                        dens_matrix_eta_Enu=dens_matrix_eta_Enu,
+                                                        yrs=yrs,
+                                                        fW_detector=fW_detector,
+                                                        Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
+                                                        bin_edges=bin_edges,
+                                                        N_Enu_array=N_Enu_array, N_Te_array=N_Te_array)
     
-        # Store ES events if wanted
+        # Store ES events if desired
         if (store_N_evs): 
             evs_test_all[g, h, i, j, k, l, m, n, p, :] = evs_test
 
@@ -571,44 +584,50 @@ def chi2_loop_axial_NSI_DUNE(true_osc_params,
                                               both_flux_prior=both_flux_prior)
 
                                             
-        xi_opt_mat[F_PRIORS_ON, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_ON, :] # with priors terms in the solar fluxes
-        xi_opt_mat[F_PRIORS_OFF, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_OFF, :] # without priors terms in the solar fluxes
+        xi_opt_mat[F_PRIORS_ON, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_ON, :]      # with priors terms in the solar fluxes
+        xi_opt_mat[F_PRIORS_OFF, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_OFF, :]    # without priors terms in the solar fluxes
         
-        # Predicted events that minimize the chi2
+        # Predicted events that minimize the chi2, with nuisance parameters on solar fluxes, backgrounds and CC events
         N_pred = (evs_test[:, ES, B8] * ( 1 + xi_opt[F_PRIORS_ON, B8] ) + 
                   evs_test[:, ES, HEP] * ( 1 + xi_opt[F_PRIORS_ON, HEP] ) +
                   evs_test[:, CC, B8] * ( 1 + xi_opt[F_PRIORS_ON, B8] + xi_opt[F_PRIORS_ON, XI_CC] ) +
                   evs_test[:, CC, HEP] * ( 1 + xi_opt[F_PRIORS_ON, HEP] + xi_opt[F_PRIORS_ON, XI_CC] ) +
-                  bg_per_bin * ( 1 + xi_opt[F_PRIORS_ON, XI_BG] ) )        # here we also include the background nuisance parameter
-        
-        # Dimensions of N_pred: (IN/OUT, N_bins)
+                  bg_per_bin * ( 1 + xi_opt[F_PRIORS_ON, XI_BG] ) )
+        # N_pred shape: (IN/OUT, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
+
+        # Compute the chi2 value for IN/OUT contributions
         chi2_value = chi2_DUNE(N_obs=N_obs, N_pred=N_pred)  
 
-        # We choose the chi^2 dimensions to be as (IN/OUT, F_PRIORS_ON/OFF, th12_scan, th13_scan, th23_scan, dcp_scan, dm21_scan, dm31_scan, test_eps_e_matrix, test_eps_u_matrix, test_eps_d_matrix)
+        # The chi2_in_out dimensions are (IN/OUT, F_PRIORS_ON/OFF, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
         chi2_in_out[IN, F_PRIORS_ON, g, h, i, j, k, l, m, n, p] = chi2_value[IN] 
         chi2_in_out[OUT, F_PRIORS_ON, g, h, i, j, k, l, m, n, p] = chi2_value[OUT]
+
+        # We add the IN/OUT contributions and the pull terms to the total chi2
+        # The chi2_tot dimensions are (IN/OUT, F_PRIORS_ON/OFF, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
         chi2_tot[F_PRIORS_ON, g, h, i, j, k, l, m, n, p] = chi2_in_out[IN, F_PRIORS_ON, g, h, i, j, k, l, m, n, p] + chi2_in_out[OUT, F_PRIORS_ON, g, h, i, j, k, l, m, n, p] + pulls[F_PRIORS_ON] # adding the pull terms to the chi2 value
 
+        # If we also want to compute the chi2 without priors on the fluxes, we repeat the procedure using the nuisance parameters obtained without priors on the fluxes
         if both_flux_prior == True:
             N_pred = (evs_test[:, ES, B8] * ( 1 + xi_opt[F_PRIORS_OFF, B8] ) + 
                       evs_test[:, ES, HEP] * ( 1 + xi_opt[F_PRIORS_OFF, HEP] ) +
                       evs_test[:, CC, B8] * ( 1 + xi_opt[F_PRIORS_OFF, B8] + xi_opt[F_PRIORS_OFF, XI_CC] ) +
                       evs_test[:, CC, HEP] * ( 1 + xi_opt[F_PRIORS_OFF, HEP] + xi_opt[F_PRIORS_OFF, XI_CC] ) +
-                      bg_per_bin * ( 1 + xi_opt[F_PRIORS_OFF, XI_BG] ) )        # here we also include the background nuisance parameter
+                      bg_per_bin * ( 1 + xi_opt[F_PRIORS_OFF, XI_BG] ) )        
             
             chi2_value = chi2_DUNE(N_obs=N_obs, N_pred=N_pred) 
 
-            # Store the chi2  
             chi2_in_out[IN, F_PRIORS_OFF, g, h, i, j, k, l, m, n, p] = chi2_value[IN]
             chi2_in_out[OUT, F_PRIORS_OFF, g, h, i, j, k, l, m, n, p] = chi2_value[OUT]
+            # In this case, we only add the pull term for the background and CC events systematics, since we are not including priors on the fluxes
             chi2_tot[F_PRIORS_OFF, g, h, i, j, k, l, m, n, p] = chi2_in_out[IN, F_PRIORS_OFF, g, h, i, j, k, l, m, n, p] + chi2_in_out[OUT, F_PRIORS_OFF, g, h, i, j, k, l, m, n, p] + pulls[F_PRIORS_OFF] # no pulls added in this case
     
-    # Storing the number of events if needed
+    # Store the number of events if desired, along with its corresponding parameters
     if (store_N_evs):
         N_evs_stored = [evs_test_all, true_osc_params, test_osc_params, test_eps_e_matrix, test_eps_u_matrix, test_eps_d_matrix]
         save_run(N_evs_stored)
 
-    if both_flux_prior == True: # Also returns the chi2 without priors on fluxes
+    # Also returns the chi2 without priors on the fluxes
+    if both_flux_prior == True:
         return chi2_tot[F_PRIORS_ON, :], chi2_tot[F_PRIORS_OFF, :], chi2_in_out, xi_opt_mat
     
     else: return chi2_tot[F_PRIORS_ON, :], chi2_in_out, xi_opt_mat
@@ -619,14 +638,15 @@ def chi2_loop_axial_NSI_DUNE(true_osc_params,
 def minimize_over_xi_JUNO(N_true, N_pred, bgs,
                           both_flux_prior=True):
     """
-    Minimize the chi2 with respect to the nuisance parameters (solar neutrino fluxes uncertainties).
+    Minimize the chi2 with respect to the nuisance parameters (solar neutrino fluxes and backgrounds events systematics).
+    
     Parameters
     ----------
-    N_true : array of shape (N_bins)
+    N_true : array of shape (N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
         True number of events (assuming true oscillation parameters).
-    N_test : array of shape (N_FLUXES, N_bins)
+    N_test : array of shape (N_FLUXES, N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
         Predicted number of events for each flux component (assuming test oscillation parameters).
-    bgs : array of shape (N_bins)
+    bgs : array of shape (N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
         Background events.
     both_flux_prior : bool, optional
         If True, returns nuisance parameters with and without flux priors. Default is True.
@@ -758,119 +778,122 @@ def minimize_over_xi_JUNO(N_true, N_pred, bgs,
 
     pull[F_PRIORS_ON] = pull_B8 + pull_HEP + pull_bg
 
+    # In the case without priors on the solar fluxes, we only have the pull term for the background systematics
     pull_bg_nofluxprior = ( xi_opt[F_PRIORS_OFF, XI_BG] / SIGMA_BG )**2
-    pull[F_PRIORS_OFF] = pull_bg_nofluxprior # in the case without priors on fluxes, we only have the pull term for the background systematics
+    pull[F_PRIORS_OFF] = pull_bg_nofluxprior
     
     return xi_opt, pull
 
 def chi2_JUNO(N_pred, N_obs):
     """
-    Chi2 computation between true and predicted events.
+    Chi2 computation between predicted and observed events.
 
     Parameters
     ----------
-    N_pred : array of shape (N_eta_bins + 1, N_bins)
-        Predicted number of events (assuming test oscillation parameters).
-    N_obs : array of shape (N_eta_bins + 1, N_bins)
+    N_pred : array of shape (N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
+        Predicted number of events (assuming test oscillation parameters), including signal and backgrounds.
+    N_obs : array of shape (N_ETA_BINS_DUNE + 1, N_TE_BINS_DUNE)
         Observed number of events. Ntrue (assuming true oscillation parameters) + background events.
 
     Returns
     -------
-    chi2 : array
-        Chi2 values.
+    chi2 : float
+        Chi2 value.
     """
 
     sigma = np.sqrt(N_obs)
-    chi2 = np.sum(((N_pred - N_obs) / sigma)**2) # sum over energy bins AND over eta
+    # Sum over energy AND eta bins
+    chi2 = np.sum(((N_pred - N_obs) / sigma)**2)
 
     return chi2
 
 def chi2_loop_JUNO(true_osc_params, 
-              test_osc_params, 
-              test_eps_e_matrix, test_eps_u_matrix, test_eps_d_matrix,  
-              yrs,
-              fW_detector,
-              Ne_Sun, fluxes, flux_norm, 
-              true_eps_e_matrix=ZERO_NSI_MATRIX, true_eps_u_matrix=ZERO_NSI_MATRIX, true_eps_d_matrix=ZERO_NSI_MATRIX,
-              bin_edges=BIN_EDGES_JUNO, 
-              N_Enu_array=300, N_Te_array=300,
-              both_flux_prior=True,
-              load_N_evs=False, store_N_evs=True,
-              hide_progress=True, 
-              improved_cuts_flag=False):
+                   test_osc_params, 
+                   test_eps_e_matrix, test_eps_u_matrix, test_eps_d_matrix,  
+                   yrs,
+                   fW_detector,
+                   Ne_Sun, fluxes, flux_norm, 
+                   true_eps_e_matrix=ZERO_NSI_MATRIX, true_eps_u_matrix=ZERO_NSI_MATRIX, true_eps_d_matrix=ZERO_NSI_MATRIX,
+                   bin_edges=BIN_EDGES_JUNO, 
+                   N_Enu_array=300, N_Te_array=300,
+                   both_flux_prior=True,
+                   load_N_evs=False, store_N_evs=True,
+                   hide_progress=True, 
+                   improved_cuts_flag=False):
     
     """
-    Computes the chi2 between true and a set of test oscillation parameters, marginalizing over the solar neutrino fluxes uncertainties.
-    The chi2 is computed inside and outside the cone separately, then summed.
+    Computes the chi2 between the number of events computed for the true and test oscillation parameters, marginalizing over the nuisance parameters for the solar neutrino flux and background events normalization.
 
     Parameters
     ----------
-    true_osc_params : array containing (th12_true, th13_true, th23_true, dcp_true, dm21_true, dm31_true)
-        True oscillation parameters 
+    true_osc_params : array-like  
+        True oscillation parameters, (th12, th13, th23, dcp, dm21, dm31).
     test_osc_params : array of shape (num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31)
-        Arrays of test oscillation parameters to scan over.
-    test_eps_e_matrix : array
-        Array of test NSI matrices for electron-type NSI to scan over.
-    test_eps_u_matrix : array
-        Array of test NSI matrices for up-quark-type NSI to scan over.
-    test_eps_d_matrix : array   
-        Array of test NSI matrices for down-quark-type NSI to scan over.
-    true_eps_e_matrix : array, optional
-        True NSI matrix for electron-type NSI. Default is zero matrix.
-    true_eps_u_matrix : array, optional
-        True NSI matrix for up-quark-type NSI. Default is zero matrix.
-    true_eps_d_matrix : array, optional
-        True NSI matrix for down-quark-type NSI. Default is zero matrix.
-    bin_edges : array, optional
-        Bin edges for the energy bins used in the analysis. Default is bin_edges_ES.
-    yrs : int, optional
-        Exposure time in years. Default is 5 years.
-    Ne_Sun : array, optional
-        Electron density profile of the Sun. Default is Necm.
-    fluxes : array, optional
-        Solar neutrino fluxes. Default is solar_flux.
-    flux_norm : array, optional
-        Normalization factor for the solar neutrino fluxes. Default is solar_flux_norm.
+        Test oscillation parameters to scan over.
+    test_eps_X_matrix : array-like of shape (# NSI matrices, 3, 3, 2)
+        Array of test NSI matrices for electron/up/down-quark NSI to scan over.
+    yrs : float
+        Number of years of operation.
+    fW_detector : function
+        Exposure as a function of the neutrino trajectory, for a given detector.
+    Ne_Sun : array-like
+        Electron density [number of e-/cm^3] in the Sun.
+    fluxes : array-like of functions
+        Solar neutrino fluxes for each component, as a function of the neutrino energy.
+    flux_norm : array-like
+        Solar fluxes normalization for each component.
+    true_eps_X_matrix : array, optional
+        True NSI matrix for electron/up/down-quark NSI (default: ZERO_NSI_MATRIX).
+    bin_edges : array-like, optional
+        Bin edges for integration (default: BIN_EDGES_JUNO).
+    N_Enu_array, N_Te_array : int, optional
+        Number of points to use for the neutrino energy and electron recoil energy grids (default: 300 each).
     both_flux_prior : bool, optional
-        If True, returns chi2 with and without flux priors. Default is True.
-            
-        With both_flux_prior == True, the output is chi2_tot_fluxprior, chi2_without_fluxprior, chi2_in_out
-        If both_flux_prior == False, the output is chi2_tot_fluxprior, chi2_in_out.
+        If True, returns chi2 with and without priors in the flux normalization (default: True).
+    load/store_N_evs : bool, optional
+        Whether to load/store the number of events for each set of parameters (default: False for load, True for store).
+    hide_progress : bool, optional
+        Whether to hide the progress bar during computation (default: True).
+    improved_cuts_flag : bool, optional
+        Whether to use improved cuts for JUNO presented in arXiv:2510.12873 (default: False).
     
     Returns
     -------
     chi2_tot_fluxprior : array of shape (num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
-        Chi2 values with flux priors.
-    chi2_in_out : array of shape (IN/OUT, FLUX_PRIORS_ON/OFF, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
-        Chi2 values inside and outside the cone.
+        Chi2 values with flux priors for test parameters.
     chi2_without_fluxprior : array, optional
-        Chi2 values without flux priors (only if both_flux_prior == True).  
+        Chi2 values without flux priors (only if both_flux_prior == True).
+    xi_opt_mat : array of shape (FLUX_PRIORS_ON/OFF, N_FLUXES+1, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
+        Nuisance parameters that minimize the chi2 for test parameters. 
+
+    If both_flux_prior == True, the output is chi2_tot_fluxprior, chi2_without_fluxprior, xi_opt_mat.
+    If both_flux_prior == False, the output is chi2_tot_fluxprior, xi_opt_mat.
     """
 
     th12_scan, th13_scan, th23_scan, dcp_scan, dm21_scan, dm31_scan = test_osc_params
     
     num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31 = len(th12_scan), len(th13_scan), len(th23_scan), len(dcp_scan), len(dm21_scan), len(dm31_scan)
-    num_eps_e, num_eps_u, num_eps_d = test_eps_e_matrix.shape[0], test_eps_u_matrix.shape[0], test_eps_d_matrix.shape[0] # first dimension of the array must indicate different several test matrix
+    # First dimension of test_eps_X_matrix must indicate the number of NSI matrices to scan over (different for each type of NSI)
+    num_eps_e, num_eps_u, num_eps_d = test_eps_e_matrix.shape[0], test_eps_u_matrix.shape[0], test_eps_d_matrix.shape[0]
 
-    # Initialization of nuisance parameters
+    # Initialization of nuisance parameters. First index: FLUX_PRIORS_ON/OFF, second index: N_FLUXES+XI_BG, rest: oscillation parameters
     xi_opt_mat = np.zeros((2, N_FLUXES+1, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)) 
-    # prior_vec = np.zeros((N_FLUXES, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d))
-    # Dimension explanation: first index: flux prior on/off, second index: flux component, rest: oscillation parameters
 
-    # By default:
-    # F_PRIORS_ON = 0
-    # F_PRIORS_OFF = 1
-    # Initialize chi2 variables. First index: flux priors on/off, rest: oscillation parameters
+    # Initialize chi2 variables. First index: FLUX_PRIORS_ON/OFF, rest: oscillation parameters
     chi2_tot = np.zeros((2, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d))
+    
+    # Store the number of ES events for each set of test parameters (optional)
     if (store_N_evs):
         evs_test_all = np.zeros((num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, 
                                  num_eps_e, num_eps_u, num_eps_d, 
                                  N_FLUXES,
                                  N_ETA_BINS_JUNO + 1, 
-                                 len(MIDBINS_JUNO))) # Store the number of ES events for each set of test parameters (if desired)
+                                 N_TE_BINS_JUNO))
 
-    if (load_N_evs): 
-        evs_test_all, load_true_params, load_test_params, load_test_eps_e, load_test_eps_u, load_test_eps_d  = load_latest(prefix="N_evs", directory="Files/N_evs") # ATTENTION!! : Loading the latest saved file
+    # Load number of events and check that they correspond to the current parameters (optional)
+    if (load_N_evs):
+        # ATTENTION!! : It loads the latest saved file
+        evs_test_all, load_true_params, load_test_params, load_test_eps_e, load_test_eps_u, load_test_eps_d  = load_latest(prefix="N_evs", directory="Files/N_evs") 
         if (not ( np.array_equal(true_osc_params, load_true_params) and 
                   np.array_equal(test_osc_params, load_test_params) and 
                   np.array_equal(test_eps_e_matrix, load_test_eps_e) and 
@@ -878,90 +901,91 @@ def chi2_loop_JUNO(true_osc_params,
                   np.array_equal(test_eps_d_matrix, load_test_eps_d) )):
             print("ERROR: Loaded N_evs do not correspond to the current parameters. Recompute N_evs")
 
-    # Compute true events inside/outside cone
-    # output has dimensions: (N_FLUXES, N_eta_bins + 1, N_bins)
+    # Compute true events. evs_true shape: (N_FLUXES, N_ETA_BINS_JUNO + 1, N_TE_BINS_JUNO)
     evs_true, _, Te_rec = evs.Nev_JUNO(osc_params=true_osc_params, 
-                                        eps_matrix_e=true_eps_e_matrix, 
-                                        eps_matrix_u=true_eps_u_matrix, 
-                                        eps_matrix_d=true_eps_d_matrix,
-                                        yrs=yrs,
-                                        fW_detector=fW_detector,
-                                        Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
-                                        bin_edges=bin_edges,
-                                        N_Enu_array=N_Enu_array, N_Te_array=N_Te_array,
-                                        improved_cuts_flag=improved_cuts_flag)
+                                       eps_matrix_e=true_eps_e_matrix, 
+                                       eps_matrix_u=true_eps_u_matrix, 
+                                       eps_matrix_d=true_eps_d_matrix,
+                                       yrs=yrs,
+                                       fW_detector=fW_detector,
+                                       Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
+                                       bin_edges=bin_edges,
+                                       N_Enu_array=N_Enu_array, N_Te_array=N_Te_array,
+                                       improved_cuts_flag=improved_cuts_flag)
 
+    # Sum over flux components 
     N_true = (evs_true[B8] + evs_true[HEP])
 
-    # read bg events per bin
+    # Read background events for JUNO, shape: (N_ETA_BINS_JUNO + 1, N_TE_BINS_JUNO)
     bg_per_bin, _ = evs.background_events_JUNO(Te_rec=Te_rec, yrs=yrs, bin_edges=bin_edges)
 
-    # Observed events are the sum of true events and background events, and this is the desired input for computing the chi2.
-    N_obs = N_true + bg_per_bin # Dimensions of N_obs: (N_bins, N_eta_bins+1)
+    # Total observed events, including backgrounds. N_obs shape: (N_ETA_BINS_JUNO + 1, N_TE_BINS_JUNO)
+    N_obs = N_true + bg_per_bin
 
     indices_for_loop = product(range(num_th12), range(num_th13), range(num_th23), 
                                range(num_dcp), range(num_dm21), range(num_dm31), 
                                range(num_eps_e), range(num_eps_u), range(num_eps_d))
     N_indices = num_th12 * num_th13 * num_th23 * num_dcp * num_dm21 * num_dm31 * num_eps_u * num_eps_d * num_eps_e
+    
+    # Iterate over test oscillation parameters and NSI parameters, compute the predicted events, minimize over nuisance parameters and compute chi2 for each set of parameters
     for g, h, i, j, k, l, m, n, p in tqdm(iterable=indices_for_loop, total=N_indices, disable=hide_progress):
-        
-        # Precomputed epsD, epsN for the test matrices
-        # epsD_vec_test = np.array([epsD_e_all[m], epsD_u_all[n], epsD_d_all[p]])
-        # epsN_vec_test = np.array([epsN_e_all[m], epsN_u_all[n], epsN_d_all[p]])
 
         test_osc_params_loop = th12_scan[g], th13_scan[h], th23_scan[i], dcp_scan[j], dm21_scan[k], dm31_scan[l]
         
-        # Load or compute predicted events inside/outside cone
-        # dimensions: (N_FLUXES, N_eta_bins + 1, N_bins)
+        # Load or compute predicted events. evs_test shape: (N_FLUXES, N_ETA_BINS_JUNO + 1, N_TE_BINS_JUNO)
         if (load_N_evs): 
             evs_test = evs_test_all[g, h, i, j, k, l, m, n, p, :]
+
         else:
             evs_test, _, _ = evs.Nev_JUNO(osc_params=test_osc_params_loop,
-                                           eps_matrix_e=test_eps_e_matrix[m],
-                                           eps_matrix_u=test_eps_u_matrix[n],
-                                           eps_matrix_d=test_eps_d_matrix[p],
-                                           yrs=yrs,
-                                           fW_detector=fW_detector,
-                                           Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
-                                           bin_edges=bin_edges,
-                                           N_Enu_array=N_Enu_array, N_Te_array=N_Te_array,
-                                           improved_cuts_flag=improved_cuts_flag)
+                                          eps_matrix_e=test_eps_e_matrix[m],
+                                          eps_matrix_u=test_eps_u_matrix[n],
+                                          eps_matrix_d=test_eps_d_matrix[p],
+                                          yrs=yrs,
+                                          fW_detector=fW_detector,
+                                          Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
+                                          bin_edges=bin_edges,
+                                          N_Enu_array=N_Enu_array, N_Te_array=N_Te_array,
+                                          improved_cuts_flag=improved_cuts_flag)
         
-        # Store ES events if wanted
+        # Store ES events if desired
         if (store_N_evs): 
             evs_test_all[g, h, i, j, k, l, m, n, p, :] = evs_test
 
         # Compute nuisance parameters that minimize chi2 and store them
         xi_opt, pulls = minimize_over_xi_JUNO(N_true=evs_true, 
-                                            N_pred=evs_test, 
-                                            bgs=bg_per_bin, 
-                                            both_flux_prior=both_flux_prior)
+                                              N_pred=evs_test, 
+                                              bgs=bg_per_bin, 
+                                              both_flux_prior=both_flux_prior)
         
-        xi_opt_mat[F_PRIORS_ON, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_ON, :] # with pull terms in the solar fluxes
-        xi_opt_mat[F_PRIORS_OFF, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_OFF, :] # without pull terms in the solar fluxes
+        xi_opt_mat[F_PRIORS_ON, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_ON, :]      # with priors in the solar fluxes
+        xi_opt_mat[F_PRIORS_OFF, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_OFF, :]    # without priors in the solar fluxes
         
-        # Predicted events that minimize the chi2, taking the best-fit of the pulls into account
+        # Predicted events that minimize the chi2, with nuisance parameters on solar fluxes and backgrounds
         N_pred = (evs_test[B8] * ( 1 + xi_opt[F_PRIORS_ON, B8] ) + 
                   evs_test[HEP] * ( 1 + xi_opt[F_PRIORS_ON, HEP] )
                   + bg_per_bin * ( 1 + xi_opt[F_PRIORS_ON, XI_BG] ) )
-        # Dimensions of N_pred: (N_bins, eta_bins + 1)
+        # N_pred shape: (N_ETA_BINS_JUNO + 1, N_TE_BINS_JUNO)
         
-        # We choose the chi^2 dimensions to be as (F_PRIORS_ON/OFF, th12_scan, th13_scan, th23_scan, dcp_scan, dm21_scan, dm31_scan, test_eps_e_matrix, test_eps_u_matrix, test_eps_d_matrix)
+        # The chi2_tot dimensions are (F_PRIORS_ON/OFF, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
         chi2_tot[F_PRIORS_ON, g, h, i, j, k, l, m, n, p] = chi2_JUNO(N_obs=N_obs, N_pred=N_pred) + pulls[F_PRIORS_ON]
 
+        # If we also want to compute the chi2 without priors on the fluxes, we repeat the procedure using the nuisance parameters obtained without priors on the fluxes
         if both_flux_prior == True:
             N_pred = (evs_test[B8] * ( 1 + xi_opt[F_PRIORS_OFF, B8] ) + 
                       evs_test[HEP] * ( 1 + xi_opt[F_PRIORS_OFF, HEP] )
                       + bg_per_bin * ( 1 + xi_opt[F_PRIORS_OFF, XI_BG] ) )
-            # no pulls added in this case
+            
+            # In this case, we only add the pull term for the background systematics, since we are not including priors on the fluxes
             chi2_tot[F_PRIORS_OFF, g, h, i, j, k, l, m, n, p] = chi2_JUNO(N_obs=N_obs, N_pred=N_pred) + pulls[F_PRIORS_OFF]
     
-    # Storing the number of events if needed
+    # Store the number of events if desired, along with its corresponding parameters
     if (store_N_evs):
         N_evs_stored = [evs_test_all, true_osc_params, test_osc_params, test_eps_e_matrix, test_eps_u_matrix, test_eps_d_matrix]
         save_run(N_evs_stored)
 
-    if both_flux_prior == True: # Also returns the chi2 without priors on fluxes
+    # Also returns the chi2 without priors on the fluxes
+    if both_flux_prior == True:
         return chi2_tot[F_PRIORS_ON, :], chi2_tot[F_PRIORS_OFF, :], xi_opt_mat
     
     else: 
@@ -984,79 +1008,82 @@ def chi2_loop_axial_NSI_JUNO(true_osc_params,
                         improved_cuts_flag=False):
     
     """
-    Computes the chi2 between true and a set of test oscillation parameters, marginalizing over the solar neutrino fluxes uncertainties.
-    The chi2 is computed inside and outside the cone separately, then summed.
+    Computes the chi2 between the number of events computed for the true and test oscillation parameters, marginalizing over the nuisance parameters for the solar neutrino flux and background events normalization.
+    This function is specifically designed for the case of axial NSI, where the density matrix is not modified by the NSI parameters.
 
     Parameters
     ----------
-    true_osc_params : array containing (th12_true, th13_true, th23_true, dcp_true, dm21_true, dm31_true)
-        True oscillation parameters 
+    true_osc_params : array-like  
+        True oscillation parameters, (th12, th13, th23, dcp, dm21, dm31).
     test_osc_params : array of shape (num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31)
-        Arrays of test oscillation parameters to scan over.
-    test_eps_e_matrix : array
-        Array of test NSI matrices for electron-type NSI to scan over. The NSI must be purely axial.
-    test_eps_u_matrix : array
-        Array of test NSI matrices for up-quark-type NSI to scan over. The NSI must be purely axial.
-    test_eps_d_matrix : array   
-        Array of test NSI matrices for down-quark-type NSI to scan over. The NSI must be purely axial.
-    true_eps_e_matrix : array, optional
-        True NSI matrix for electron-type NSI. Default is zero matrix. 
-    true_eps_u_matrix : array, optional
-        True NSI matrix for up-quark-type NSI. Default is zero matrix.
-    true_eps_d_matrix : array, optional
-        True NSI matrix for down-quark-type NSI. Default is zero matrix.
-    dens_matrix_eta_Enu : array of shape (N_eta_bins + 1, N_bins)
-        Precomputed density matrix for the SM (since axial NSI do not modify it) as a function of eta and E.
-    bin_edges : array, optional
-        Bin edges for the energy bins used in the analysis. Default is bin_edges_ES.
-    yrs : int, optional
-        Exposure time in years. Default is 5 years.
-    Ne_Sun : array, optional
-        Electron density profile of the Sun. Default is Necm.
-    fluxes : array, optional
-        Solar neutrino fluxes. Default is solar_flux.
-    flux_norm : array, optional
-        Normalization factor for the solar neutrino fluxes. Default is solar_flux_norm.
+        Test oscillation parameters to scan over.
+    test_eps_X_matrix : array-like of shape (# NSI matrices, 3, 3, 2)
+        Array of test NSI matrices for electron/up/down-quark NSI to scan over.
+        The NSI must leave the density matrix unchanged.
+    dens_matrix_eta_Enu : array of shape (N_ETA_BINS_DUNE + 1, N_Enu_array, 3, 3)
+        Precomputed density matrix for the SM (since axial NSI do not modify it) as a function of eta and Enu.
+    yrs : float
+        Number of years of operation.
+    fW_detector : function
+        Exposure as a function of the neutrino trajectory, for a given detector.
+    Ne_Sun : array-like
+        Electron density [number of e-/cm^3] in the Sun.
+    fluxes : array-like of functions
+        Solar neutrino fluxes for each component, as a function of the neutrino energy.
+    flux_norm : array-like
+        Solar fluxes normalization for each component.
+    true_eps_X_matrix : array, optional
+        True NSI matrix for electron/up/down-quark NSI (default: ZERO_NSI_MATRIX).
+    bin_edges : array-like, optional
+        Bin edges for integration (default: BIN_EDGES_JUNO).
+    N_Enu_array, N_Te_array : int, optional
+        Number of points to use for the neutrino energy and electron recoil energy grids (default: 300 each).
     both_flux_prior : bool, optional
-        If True, returns chi2 with and without flux priors. Default is True.
-            
-        With both_flux_prior == True, the output is chi2_tot_fluxprior, chi2_without_fluxprior, chi2_in_out
-        If both_flux_prior == False, the output is chi2_tot_fluxprior, chi2_in_out.
-    
+        If True, returns chi2 with and without priors in the flux normalization (default: True).
+    load/store_N_evs : bool, optional
+        Whether to load/store the number of events for each set of parameters (default: False for load, True for store).
+    hide_progress : bool, optional
+        Whether to hide the progress bar during computation (default: True).
+    improved_cuts_flag : bool, optional
+        Whether to use improved cuts for JUNO presented in arXiv:2510.12873 (default: False).
+
     Returns
     -------
     chi2_tot_fluxprior : array of shape (num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
-        Chi2 values with flux priors.
-    chi2_in_out : array of shape (IN/OUT, FLUX_PRIORS_ON/OFF, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
-        Chi2 values inside and outside the cone.
+        Chi2 values with flux priors for test parameters.
     chi2_without_fluxprior : array, optional
-        Chi2 values without flux priors (only if both_flux_prior == True).  
+        Chi2 values without flux priors (only if both_flux_prior == True).
+    xi_opt_mat : array of shape (FLUX_PRIORS_ON/OFF, N_FLUXES+1, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
+        Nuisance parameters that minimize the chi2 for test parameters. 
+
+    If both_flux_prior == True, the output is chi2_tot_fluxprior, chi2_without_fluxprior, xi_opt_mat.
+    If both_flux_prior == False, the output is chi2_tot_fluxprior, xi_opt_mat.
     """
 
     th12_scan, th13_scan, th23_scan, dcp_scan, dm21_scan, dm31_scan = test_osc_params
     
     num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31 = len(th12_scan), len(th13_scan), len(th23_scan), len(dcp_scan), len(dm21_scan), len(dm31_scan)
+    # First dimension of test_eps_X_matrix must indicate the number of NSI matrices to scan over (different for each type of NSI)
     num_eps_e, num_eps_u, num_eps_d = test_eps_e_matrix.shape[0], test_eps_u_matrix.shape[0], test_eps_d_matrix.shape[0] # first dimension of the array must indicate different several test matrix
 
-    # Initialization of nuisance parameters
+    # Initialization of nuisance parameters. First index: FLUX_PRIORS_ON/OFF, second index: N_FLUXES+XI_BG, rest: oscillation parameters
     xi_opt_mat = np.zeros((2, N_FLUXES+1, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)) 
-    # prior_vec = np.zeros((N_FLUXES, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d))
-    # Dimension explanation: first index: flux prior on/off, second index: flux component, rest: oscillation parameters
 
-    # By default:
-    # F_PRIORS_ON = 0
-    # F_PRIORS_OFF = 1
-    # Initialize chi2 variables. First index: flux priors on/off, rest: oscillation parameters
+    # Initialize chi2 variables. First index: FLUX_PRIORS_ON/OFF, rest: oscillation parameters
     chi2_tot = np.zeros((2, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d))
+    
+    # Store the number of ES events for each set of test parameters (optional)
     if (store_N_evs):
         evs_test_all = np.zeros((num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, 
                                  num_eps_e, num_eps_u, num_eps_d, 
                                  N_FLUXES,
                                  N_ETA_BINS_JUNO + 1, 
-                                 len(MIDBINS_JUNO))) # Store the number of ES events for each set of test parameters (if desired)
+                                 N_TE_BINS_JUNO))
 
-    if (load_N_evs): 
-        evs_test_all, load_true_params, load_test_params, load_test_eps_e, load_test_eps_u, load_test_eps_d  = load_latest(prefix="N_evs", directory="Files/N_evs") # ATTENTION!! : Loading the latest saved file
+    # Load number of events and check that they correspond to the current parameters (optional)
+    if (load_N_evs):
+        # ATTENTION!! : It loads the latest saved file
+        evs_test_all, load_true_params, load_test_params, load_test_eps_e, load_test_eps_u, load_test_eps_d  = load_latest(prefix="N_evs", directory="Files/N_evs")
         if (not ( np.array_equal(true_osc_params, load_true_params) and 
                   np.array_equal(test_osc_params, load_test_params) and 
                   np.array_equal(test_eps_e_matrix, load_test_eps_e) and 
@@ -1064,88 +1091,93 @@ def chi2_loop_axial_NSI_JUNO(true_osc_params,
                   np.array_equal(test_eps_d_matrix, load_test_eps_d) )):
             print("ERROR: Loaded N_evs do not correspond to the current parameters. Recompute N_evs")
 
-    # Compute true events inside/outside cone
-    # output has dimensions: (N_FLUXES, N_eta_bins + 1, N_bins)
+    # Compute true events. evs_true shape: (N_FLUXES, N_ETA_BINS_JUNO + 1, N_TE_BINS_JUNO)
     evs_true, _, Te_rec = evs.Nev_JUNO_axial_NSI(osc_params=true_osc_params, 
-                                                  eps_matrix_e=true_eps_e_matrix, 
-                                                  eps_matrix_u=true_eps_u_matrix, 
-                                                  eps_matrix_d=true_eps_d_matrix,
-                                                  dens_matrix_eta_Enu=dens_matrix_eta_Enu,
-                                                  yrs=yrs,
-                                                  fW_detector=fW_detector,
-                                                  Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
-                                                  bin_edges=bin_edges,
-                                                  N_Enu_array=N_Enu_array, N_Te_array=N_Te_array,
-                                                  improved_cuts_flag=improved_cuts_flag)
+                                                 eps_matrix_e=true_eps_e_matrix, 
+                                                 eps_matrix_u=true_eps_u_matrix, 
+                                                 eps_matrix_d=true_eps_d_matrix,
+                                                 dens_matrix_eta_Enu=dens_matrix_eta_Enu,
+                                                 yrs=yrs,
+                                                 fW_detector=fW_detector,
+                                                 Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
+                                                 bin_edges=bin_edges,
+                                                 N_Enu_array=N_Enu_array, N_Te_array=N_Te_array,
+                                                 improved_cuts_flag=improved_cuts_flag)
 
+    # Sum over flux components 
     N_true = (evs_true[B8] + evs_true[HEP])
 
-    # read bg events per bin
+    # Read background events for JUNO, shape: (N_ETA_BINS_JUNO + 1, N_TE_BINS_JUNO)
     bg_per_bin, _ = evs.background_events_JUNO(Te_rec=Te_rec, yrs=yrs, bin_edges=bin_edges)
 
-    # Observed events are the sum of true events and background events, and this is the desired input for computing the chi2.
-    N_obs = N_true + bg_per_bin # Dimensions of N_obs: (N_bins, N_eta_bins+1)
+    # Total observed events, including backgrounds. N_obs shape: (N_ETA_BINS_JUNO + 1, N_TE_BINS_JUNO)
+    N_obs = N_true + bg_per_bin
 
     indices_for_loop = product(range(num_th12), range(num_th13), range(num_th23), 
                                range(num_dcp), range(num_dm21), range(num_dm31), 
                                range(num_eps_e), range(num_eps_u), range(num_eps_d))
     N_indices = num_th12 * num_th13 * num_th23 * num_dcp * num_dm21 * num_dm31 * num_eps_u * num_eps_d * num_eps_e
+    
+    # Iterate over test oscillation parameters and NSI parameters, compute the predicted events, minimize over nuisance parameters and compute chi2 for each set of parameters
     for g, h, i, j, k, l, m, n, p in tqdm(iterable=indices_for_loop, total=N_indices, disable=hide_progress):
 
         test_osc_params_loop = th12_scan[g], th13_scan[h], th23_scan[i], dcp_scan[j], dm21_scan[k], dm31_scan[l]
         
-        # Load or compute predicted events inside/outside cone
-        # dimensions: (N_FLUXES, N_eta_bins + 1, N_bins)
+        # Load or compute predicted events. evs_test shape: (N_FLUXES, N_ETA_BINS_JUNO + 1, N_TE_BINS_JUNO)
         if (load_N_evs): 
             evs_test = evs_test_all[g, h, i, j, k, l, m, n, p, :]
+
         else:
             evs_test, _, _ = evs.Nev_JUNO_axial_NSI(osc_params=test_osc_params_loop,
-                                                     eps_matrix_e=test_eps_e_matrix[m],
-                                                     eps_matrix_u=test_eps_u_matrix[n],
-                                                     eps_matrix_d=test_eps_d_matrix[p],
-                                                     dens_matrix_eta_Enu=dens_matrix_eta_Enu,
-                                                     yrs=yrs,
-                                                     fW_detector=fW_detector,
-                                                     Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
-                                                     bin_edges=bin_edges,
-                                                     N_Enu_array=N_Enu_array, N_Te_array=N_Te_array,
-                                                     improved_cuts_flag=improved_cuts_flag)
+                                                    eps_matrix_e=test_eps_e_matrix[m],
+                                                    eps_matrix_u=test_eps_u_matrix[n],
+                                                    eps_matrix_d=test_eps_d_matrix[p],
+                                                    dens_matrix_eta_Enu=dens_matrix_eta_Enu,
+                                                    yrs=yrs,
+                                                    fW_detector=fW_detector,
+                                                    Ne_Sun=Ne_Sun, fluxes=fluxes, flux_norm=flux_norm,
+                                                    bin_edges=bin_edges,
+                                                    N_Enu_array=N_Enu_array, N_Te_array=N_Te_array,
+                                                    improved_cuts_flag=improved_cuts_flag)
         
-        # Store ES events if wanted
+        # Store ES events if desired
         if (store_N_evs): 
             evs_test_all[g, h, i, j, k, l, m, n, p, :] = evs_test
 
         # Compute nuisance parameters that minimize chi2 and store them
         xi_opt, pulls = minimize_over_xi_JUNO(N_true=evs_true, 
-                                            N_pred=evs_test, 
-                                            bgs=bg_per_bin, 
-                                            both_flux_prior=both_flux_prior)
+                                              N_pred=evs_test, 
+                                              bgs=bg_per_bin, 
+                                              both_flux_prior=both_flux_prior)
         
-        xi_opt_mat[F_PRIORS_ON, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_ON, :] # with pull terms in the solar fluxes
-        xi_opt_mat[F_PRIORS_OFF, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_OFF, :] # without pull terms in the solar fluxes
+        xi_opt_mat[F_PRIORS_ON, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_ON, :]      # with pull terms in the solar fluxes
+        xi_opt_mat[F_PRIORS_OFF, :, g, h, i, j, k, l, m, n, p] = xi_opt[F_PRIORS_OFF, :]    # without pull terms in the solar fluxes
         
-        # # Predicted events that minimize the chi2, taking the best-fit of the pulls into account
+        # Predicted events that minimize the chi2, with nuisance parameters on solar fluxes and backgrounds
         N_pred = (evs_test[B8] * ( 1 + xi_opt[F_PRIORS_ON, B8] ) + 
                   evs_test[HEP] * ( 1 + xi_opt[F_PRIORS_ON, HEP] )
                   + bg_per_bin * ( 1 + xi_opt[F_PRIORS_ON, XI_BG] ) )
-        # Dimensions of N_pred: (N_bins, eta_bins + 1)
+        # N_pred shape: (N_ETA_BINS_JUNO + 1, N_TE_BINS_JUNO)
         
-        # We choose the chi^2 dimensions to be as (F_PRIORS_ON/OFF, th12_scan, th13_scan, th23_scan, dcp_scan, dm21_scan, dm31_scan, test_eps_e_matrix, test_eps_u_matrix, test_eps_d_matrix)
+        # The chi2_tot dimensions are (F_PRIORS_ON/OFF, num_th12, num_th13, num_th23, num_dcp, num_dm21, num_dm31, num_eps_e, num_eps_u, num_eps_d)
         chi2_tot[F_PRIORS_ON, g, h, i, j, k, l, m, n, p] = chi2_JUNO(N_obs=N_obs, N_pred=N_pred) + pulls[F_PRIORS_ON]
 
+        # If we also want to compute the chi2 without priors on the fluxes, we repeat the procedure using the nuisance parameters obtained without priors on the fluxes
         if both_flux_prior == True:
             N_pred = (evs_test[B8] * ( 1 + xi_opt[F_PRIORS_OFF, B8] ) + 
                       evs_test[HEP] * ( 1 + xi_opt[F_PRIORS_OFF, HEP] )
                       + bg_per_bin * ( 1 + xi_opt[F_PRIORS_OFF, XI_BG] ) )
-            # pulls only related to the background added in this case
+            
+            # In this case, we only add the pull term for the background systematics, since we are not including priors on the fluxes
             chi2_tot[F_PRIORS_OFF, g, h, i, j, k, l, m, n, p] = chi2_JUNO(N_obs=N_obs, N_pred=N_pred) + pulls[F_PRIORS_OFF]
     
-    # Storing the number of events if needed
+    # Store the number of events if desired, along with its corresponding parameters
     if (store_N_evs):
         N_evs_stored = [evs_test_all, true_osc_params, test_osc_params, test_eps_e_matrix, test_eps_u_matrix, test_eps_d_matrix]
         save_run(N_evs_stored)
 
-    if both_flux_prior == True: # Also returns the chi2 without priors on fluxes
+    # Also returns the chi2 without priors on the fluxes
+    if both_flux_prior == True:
         return chi2_tot[F_PRIORS_ON, :], chi2_tot[F_PRIORS_OFF, :], xi_opt_mat
     
     else: 
@@ -1155,22 +1187,23 @@ def chi2_loop_axial_NSI_JUNO(true_osc_params,
 
 
 # -------------------------------------------------------------------------------------------------------------------------
-# ADD PRIORS AND MARGINALIZE OVER SOME PARAMETERS
+# ADD PRIORS TO SOLAR PARAMETERS FROM JUNO REACTOR DATA
 # -------------------------------------------------------------------------------------------------------------------------
 
 def chi2_JUNO_react(sinsqrth12, sdm, future=False):
     """
-    Prior on the solar parameters from the latest JUNO reactor data (60 days). Taken from 2511.14593.
-    If future=True, it uses the prospects for JUNO in 6 years of operation from Table 6 of 2204.13249.
+    Prior on the solar parameters from the latest JUNO reactor data (60 days). Taken from arXiv:2511.14593.
+    If future=True, it uses the prospects for JUNO in 6 years of operation from Table 6 of arXiv:2204.13249.
     """
     sigma_sdm = 0.12e-5
     sigma_sinsqrth12 = 0.0087
     
-    # Prospects for JUNO in 6 years of operation. Table 6 of 2204.13249
+    # Prospects for JUNO in 6 years of operation. Table 6 of arXiv:2204.13249
     if future:
         sigma_sdm = 0.024e-5
         sigma_sinsqrth12 = 0.0016
 
+    # Best-fit from arXiv:2511.14593 (60 days of JUNO data)
     sinsqrth12_bf = 0.3092 
     sdm_bf = 7.5e-5
 

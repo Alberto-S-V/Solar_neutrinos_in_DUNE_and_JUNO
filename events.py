@@ -569,8 +569,8 @@ def Nev_per_type_DUNE(osc_params,
         NSI parameters for e, u, d in flavor space and for Right (0) and Left (1) chiralities (last axis).
     yrs : float
         Number of years of operation.
-    fW_detector : float
-        Exposure function for the detector and a given neutrino trajectory.
+    fW_detector : function
+        Exposure as a function of the neutrino trajectory, for a given detector.
     Ne_Sun : array-like
         Electron density [number of e-/cm^3] in the Sun.
     fluxes : array-like of functions
@@ -690,8 +690,8 @@ def Nev_in_out_DUNE(osc_params,
         NSI parameters for e, u, d in flavor space and for Right (0) and Left (1) chiralities (last axis).
     yrs : float
         Number of years of operation.
-    fW_detector : float
-        Exposure function for the detector and a given neutrino trajectory.
+    fW_detector : function
+        Exposure as a function of the neutrino trajectory, for a given detector.
     Ne_Sun : array-like
         Electron density [number of e-/cm^3] in the Sun.
     fluxes : array-like of functions
@@ -821,8 +821,8 @@ def Nev_per_type_DUNE_axial_NSI(osc_params,
         Neutrino density matrix averaged over possible neutrino trajectories, as a function of the neutrino energy and for each eta bin, computed in the SM case (since axial NSI do not modify it).
     yrs : float
         Number of years of operation.
-    fW_detector : float
-        Exposure function for the detector and a given neutrino trajectory.
+    fW_detector : function
+        Exposure as a function of the neutrino trajectory, for a given detector.
     Ne_Sun : array-like
         Electron density [number of e-/cm^3] in the Sun.
     fluxes : array-like of functions
@@ -930,8 +930,8 @@ def Nev_in_out_DUNE_axial_NSI(osc_params,
         Neutrino density matrix averaged over possible neutrino trajectories, as a function of the neutrino energy and for each eta bin, computed in the SM case (since axial NSI do not modify it).
     yrs : float
         Number of years of operation.
-    fW_detector : float
-        Exposure function for the detector and a given neutrino trajectory.
+    fW_detector : function
+        Exposure as a function of the neutrino trajectory, for a given detector.
     Ne_Sun : array-like
         Electron density [number of e-/cm^3] in the Sun.
     fluxes : array-like of functions
@@ -1000,8 +1000,8 @@ def Nev_JUNO(osc_params,
         NSI parameters for e, u, d in flavor space and for Right (0) and Left (1) chiralities (last axis).
     yrs : float
         Number of years of operation.
-    fW_detector : float
-        Exposure function for the detector and a given neutrino trajectory.
+    fW_detector : function
+        Exposure as a function of the neutrino trajectory, for a given detector.
     Ne_Sun : array-like
         Electron density [number of e-/cm^3] in the Sun.
     fluxes : array-like of functions
@@ -1105,8 +1105,8 @@ def Nev_JUNO_axial_NSI(osc_params,
         Neutrino density matrix averaged over possible neutrino trajectories, as a function of the neutrino energy and for each eta bin, computed in the SM case (since axial NSI do not modify it).
     yrs : float
         Number of years of operation.
-    fW_detector : float
-        Exposure function for the detector and a given neutrino trajectory.
+    fW_detector : function
+        Exposure as a function of the neutrino trajectory, for a given detector.
     Ne_Sun : array-like
         Electron density [number of e-/cm^3] in the Sun.
     fluxes : array-like of functions
