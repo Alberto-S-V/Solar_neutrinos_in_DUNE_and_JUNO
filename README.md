@@ -30,6 +30,7 @@ are required:
 - `pandas`
 - `scipy`
 - `tqdm`
+
 For the example notebook, also install:
 - `matplotlib`
 - `jupyter` or `jupyterlab`
