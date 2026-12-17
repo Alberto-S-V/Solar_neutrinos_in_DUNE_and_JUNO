@@ -14,18 +14,17 @@ The code calculates:
 ## Repository layout
 | Path | Purpose |
 | --- | --- |
-| `parameters.py` | Physical constants, detector parameters, oscillation defaults, binning, and NSI chi-square settings. |
-| `solar_fluxes.py` | Solar flux spectra and the BS05(OP) solar-model normalization. |
+| `parameters.py` | Physical constants, oscillation parameters, detector parameters, default binning over energy and zenith angles, and $\chi^2$ settings. |
+| `solar_fluxes.py` | Solar neutrino fluxes from the BS05(OP) model. |
 | `earth_layers.py` | PREM Earth-density profiles and detector exposure weights. |
-| `density_matrix.py` | Three-flavor density-matrix evolution, NSI mapping, and Earth-averaged probabilities. |
+| `density_matrix.py` | Three-flavor density matrix evolution, NSI mapping from a two-family description, and Earth-averaged probabilities. |
 | `xsec.py` | Elastic scattering cross sections and DUNE argon CC cross sections. |
-| `events.py` | Detector exposures, resolutions, efficiencies, smearing, backgrounds, and event counts. |
-| `chi2_functions.py` | Nuisance-parameter minimization and DUNE/JUNO $\chi^2$ scans. |
-| `usage_example.ipynb` | Worked examples for event calculations and parameter grids. |
-| `Files/` | Solar fluxes, electron densities, cross-section inputs, PREM data, and detector backgrounds. |
+| `events.py` | Detector exposures, resolutions, efficiencies and smearing. Signal events and backgrounds. |
+| `chi2_functions.py` | Nuisance-parameter minimization and DUNE/JUNO $\chi^2$. |
+| `usage_example.ipynb` | Worked examples for event calculations and $\chi^2$ grids. |
+| `Files/` | Solar fluxes, detector backgrounds, PREM model and CC cross section inputs. |
 ## Requirements
-The package is tested with Python and the scientific Python stack. The following packages
-are required:
+The package is tested with Python and the following packages are required:
 - `numpy`
 - `pandas`
 - `scipy`
