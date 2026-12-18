@@ -3,6 +3,10 @@
 This code simulates the expected number of solar neutrino events and the $\chi^2$ for both DUNE and JUNO
 when non-standard neutrino interactions (NSI) are present.
 
+If you use this code for a scientific publication or talk, please cite: 
+
+P. Coloma and A. Sánchez-Vargas, "A Solar Boost to New Physics searches at Future Neutrino Oscillation Experiments" (arXiv:2612.27549 [hep-ph])
+
 The code calculates:
 - Matter-enhanced oscillation probabilities in the Sun and Earth, including NSI effects.
 - DUNE elastic scattering (ES) and charged current (CC) event rates.
@@ -18,7 +22,7 @@ The code calculates:
 | `solar_fluxes.py` | Solar neutrino fluxes from the BS05(OP) model. |
 | `earth_layers.py` | PREM Earth-density profiles and detector exposure weights. |
 | `density_matrix.py` | Three-flavor density matrix evolution, NSI mapping from a two-family description, and Earth-averaged probabilities. |
-| `xsec.py` | Elastic scattering cross sections and DUNE argon CC cross sections. |
+| `xsec.py` | Elastic scattering cross section and DUNE argon CC cross section. |
 | `events.py` | Detector exposures, resolutions, efficiencies and smearing. Signal events and backgrounds. |
 | `chi2_functions.py` | Nuisance-parameter minimization and DUNE/JUNO $\chi^2$. |
 | `usage_example.ipynb` | Worked examples for event calculations and $\chi^2$ grids. |
